@@ -3,7 +3,7 @@ import { fetchQwertyMenu } from '../../lib/qwerty-fb';
 import { todayKey, covers } from '../../lib/date';
 
 export const config = {
-  maxDuration: 60,
+  maxDuration: 300, // Apify až 45 s + čtení fotek modelem, který přemýšlí
 };
 
 // Stáhne týdenní menu QWERTY z FB (přes Apify + Claude OCR) a uloží do KV `qwerty:week`.

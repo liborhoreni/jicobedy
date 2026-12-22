@@ -3,7 +3,7 @@ import { fetchKanclWeekly, relevantKey } from '../../lib/kancl-fb';
 import { covers } from '../../lib/date';
 
 export const config = {
-  maxDuration: 60,
+  maxDuration: 300, // Apify až 45 s + čtení fotek modelem, který přemýšlí
 };
 
 // Stáhne týdenní menu KANCL Bistra z FB (přes Apify + Claude OCR) a uloží do KV `kancl:week`.
