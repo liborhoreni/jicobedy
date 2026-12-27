@@ -52,6 +52,8 @@ export default async function handler(req, res) {
       })),
     };
 
+    // Veřejná adresa: minutová mezipaměť, ať opakované otevírání nezatěžuje databázi.
+    res.setHeader('Cache-Control', 'public, s-maxage=60');
     res.json({
       favorites: sorted,
       totalFavorites: Number(totalFavorites),

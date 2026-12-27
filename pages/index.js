@@ -203,12 +203,15 @@ export default function Home() {
   const [hideMeat, setHideMeat] = useState(false);
   const [showAllergenPanel, setShowAllergenPanel] = useState(false);
   const staleRetried = useRef(false);
-  const now = new Date();
-  const dayOfWeek = now.getDay();
-  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-  const dateStr = `${DAYS[dayOfWeek]} ${now.getDate()}. ${MONTHS[now.getMonth()]}`;
+  // Stránka je předgenerovaná při nasazení, datum proto až v prohlížeči — jinak by se
+  // na okamžik ukázal den posledního nasazení.
+  const [mounted, setMounted] = useState(false);
+  const now = mounted ? new Date() : null;
+  const isWeekend = now ? now.getDay() === 0 || now.getDay() === 6 : false;
+  const dateStr = now ? `${DAYS[now.getDay()]} ${now.getDate()}. ${MONTHS[now.getMonth()]}` : '\u00a0';
 
   useEffect(() => {
+    setMounted(true);
     setFavorites(getFavorites());
     setHidden(getHiddenRestaurants());
     setExcluded(getExcludedAllergens());
@@ -431,9 +434,6 @@ export default function Home() {
         <meta property="og:image:height" content="630" />
         <meta property="og:type" content="website" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </Head>
 
       <header className={styles.header}>
