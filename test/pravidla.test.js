@@ -12,11 +12,11 @@ const { parseDaily, lunchDayFor } = await import('../lib/sources/cookpoint.js');
 const { parseBistro22 } = await import('../lib/sources/bistro22.js');
 const { parseMenicka } = await import('../lib/sources/menicka.js');
 const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
-const { findPdfs } = await import('../lib/sources/jeanpauls.js');
+const { findPdfs, noticeOnPage, fromJeanPauls } = await import('../lib/sources/jeanpauls.js');
 const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
 const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
 const { parsePage, fromQwertyWeb } = await import('../lib/sources/qwerty.js');
-const { firstOf, keepAllergens } = await import('../lib/collect.js');
+const { firstOf, orElse, keepAllergens } = await import('../lib/collect.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
 const { isAlertTime, buildAlert, sendAlert } = await import('../lib/alert.js');
@@ -166,6 +166,48 @@ test('Facebook: příspěvky z okénka a výpadek', async () => {
     await kv.set('fb:test', reading({ from: '2027-01-04', to: '2027-01-08', week: { soups: [], meals: [it('Burger')] } }));
     assert.equal((await fromFacebook(kv, page, '2027-01-05')).menu.weekly[0].name, 'Burger');
     await assert.rejects(fromFacebook(kv, page, '2027-01-12'), /výpadek/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('zavření: záloha z Facebooku a zpráva na webu Jean Paul\'s', async () => {
+  const nic = { menu: null, closure: null };
+  const zavreno = { menu: null, closure: { type: 'dovolena', from: '2027-08-02', to: '2027-08-06' } };
+  const menu = { menu: { soups: [], meals: [it('Burger')], weekly: [] }, closure: null };
+  const never = async () => { throw new Error('nemá se číst'); };
+  assert.equal(await orElse('T', async () => nic, async () => zavreno), zavreno);
+  assert.equal(await orElse('T', async () => menu, never), menu);
+  assert.equal(await orElse('T', async () => zavreno, never), zavreno);
+  assert.equal(await orElse('T', async () => nic, never), nic);
+  assert.deepEqual(await orElse('T', async () => { throw new Error('web'); }, async () => menu), { ...menu, error: 'web' });
+  await assert.rejects(orElse('T', async () => { throw new Error('web'); }, async () => nic), /web/);
+
+  const hours = '<div>Po–Pá 7:30–19:00 | So, Ne ZAVŘENO +420 605 514 466</div>';
+  assert.equal(noticeOnPage(hours, '2027-08-03'), null);
+  assert.equal(noticeOnPage(`<div>So, Ne ZAVŘENO. Od 2. 8. nové menu</div>`, '2027-08-03'), null);
+  const page = `${hours}<p>Od 2. 8. do 6. 8. máme dovolenou.</p>`;
+  assert.equal(noticeOnPage(page, '2027-08-03').to, '2027-08-06');
+  assert.equal(noticeOnPage(page, '2027-08-09'), null);
+  for (const text of ['V sobotu a neděli zavřeno. Od 2. 8. nové menu', 'So, Ne a svátky ZAVŘENO. Od 2. 8. nové menu', 'Víkendy zavřeno. Od 2. 8. nové menu', 'Novou pobočku otevíráme 15. 9.']) {
+    assert.equal(noticeOnPage(`<p>${text}</p>`, '2027-08-03'), null, text);
+  }
+  assert.equal(noticeOnPage('<p>Od 2. 8. do neděle zavřeno</p>', '2027-08-03').from, '2027-08-02');
+  assert.equal(noticeOnPage('<div><p>Od 2. 8. do 6. 8.</p><p>máme dovolenou</p></div>', '2027-08-03').to, '2027-08-06');
+  assert.equal(noticeOnPage('<div><p>Zavřeno 24. 12.</p><p>Vánoční menu od 21. 12. do 31. 12.</p></div>', '2026-12-28'), null);
+  const twoParts = '<div><p>Od 21. 12. zavřeno</p><p>Otevíráme 4. 1.</p></div>';
+  assert.ok(noticeOnPage(twoParts, '2026-12-28'));
+  assert.equal(noticeOnPage(twoParts, '2027-01-05'), null);
+  assert.equal(noticeOnPage('<div><h3>Máme zavřeno</h3><p>od 2. 8.</p></div>', '2027-08-03').from, '2027-08-02');
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('.pdf')) throw new Error('výpadek PDF');
+    return new Response('<p>Od 2. 8. do 6. 8. zavřeno</p><a href="/m.pdf">Obědové menu</a>');
+  };
+  try {
+    const got = await fromJeanPauls(kv, '2027-08-03');
+    assert.equal(got.closure.to, '2027-08-06');
+    assert.match(got.error, /výpadek PDF/, 'sběr podle chyby nechá dnešní menu');
+    await assert.rejects(fromJeanPauls(kv, '2027-08-10'), /výpadek PDF/);
   } finally { globalThis.fetch = realFetch; }
 });
 
