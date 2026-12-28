@@ -1,95 +1,92 @@
 .box {
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-top: 4px solid #d97706;
-  padding: 20px 26px 16px;
+  background: #e1dce6;
+  color: #640aba;
+  padding: 28px 32px;
 }
 
 .label {
   display: block;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: #1c1917;
-  margin-bottom: 10px;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.8px;
+  margin-bottom: 14px;
 }
 
 .row {
   display: flex;
-  gap: 10px;
 }
 
 .input {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 17px;
-  color: #1c1917;
-  padding: 10px 14px;
-  border: 1px solid #d6d3d1;
-  background: #fafaf9;
+  font-size: 18px;
+  color: #2b1147;
+  padding: 13px 16px;
+  border: 2px solid #640aba;
+  border-radius: 0;
+  background: #ffffff;
 }
 
 .input::placeholder {
-  color: #78716c;
+  color: #85739a;
+  opacity: 1;
 }
 
 .input:focus-visible,
 .ask:focus-visible {
-  outline: 2px solid #d97706;
-  outline-offset: 2px;
+  outline: 3px solid #fed875;
+  outline-offset: 0;
 }
 
 .ask {
   font: inherit;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
   color: #ffffff;
-  background: #b45309;
+  background: #640aba;
   border: none;
-  padding: 10px 22px;
-  min-width: 140px;
+  padding: 13px 26px;
+  min-width: 132px;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .ask:hover:not(:disabled) {
-  background: #92400e;
+  background: #4a078a;
 }
 
 .ask:disabled {
-  background: #d6d3d1;
-  color: #57534e;
   cursor: default;
 }
 
 .answer {
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
 .message {
   font-size: 19px;
   line-height: 1.45;
-  color: #1c1917;
 }
 
 .error {
   font-size: 17px;
-  color: #b91c1c;
+  color: #a3123a;
 }
 
 .warning {
   margin-top: 10px;
   padding: 10px 14px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: #ffffff;
+  color: #a3123a;
   font-size: 16px;
 }
 
 .picks {
   list-style: none;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .pick {
@@ -97,29 +94,24 @@
   grid-template-columns: 1fr auto 96px;
   gap: 4px 20px;
   align-items: baseline;
-  padding: 10px 0;
-  border-top: 1px solid #f0eeec;
+  padding: 11px 0;
+  border-top: 1px solid #640aba;
   font-size: 17px;
 }
 
 .pickName {
-  font-weight: 600;
-}
-
-.pickPlace {
-  color: #57534e;
+  font-weight: 700;
 }
 
 .pickPrice {
   text-align: right;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .note {
   margin-top: 12px;
-  font-size: 13px;
-  color: #78716c;
+  font-size: 14px;
 }
 
 /* Stránka "utrum" */
@@ -151,7 +143,7 @@
 
 .blockedNote {
   padding: 14px 18px;
-  background: #fef3c7;
+  background: #fee9af;
   color: #1c1917;
   font-weight: 600;
 }
@@ -165,20 +157,31 @@
 }
 
 .blocked a {
-  color: #b45309;
+  color: #640aba;
 }
 
 @media (max-width: 640px) {
   .box {
-    padding: 16px 18px 14px;
+    padding: 20px 18px;
   }
 
   .label {
-    font-size: 20px;
+    font-size: 26px;
   }
 
   .row {
     flex-direction: column;
+  }
+
+  .input {
+    font-size: 16px;
+    padding: 12px;
+  }
+
+  .ask {
+    min-width: 0;
+    padding: 12px 16px;
+    font-size: 14px;
   }
 
   .message {

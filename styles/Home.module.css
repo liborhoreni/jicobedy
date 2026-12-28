@@ -1,247 +1,177 @@
-/* Header */
-.header {
+/* Barvy a tvary podle jic.cz: fialová na pastelových plochách, ostré hrany. */
+.page {
+  --ink: #640aba;
+  --serif: var(--font-serif), Georgia, serif;
+  --width: 1100px;
+  min-height: 100vh;
   background: #ffffff;
-  border-bottom: 1px solid #e7e5e4;
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  /* jinak prohlížeč po vložení výsledku stránku posune a výsledek zmizí nad okrajem */
+  overflow-anchor: none;
+  color: var(--ink);
 }
 
-.headerInner {
-  max-width: 1060px;
+.page button {
+  font-family: inherit;
+}
+
+.page button:focus-visible,
+.page a:focus-visible {
+  outline: 3px solid #640aba;
+  outline-offset: 2px;
+}
+
+.headerInner,
+.toolbarInner,
+.allergenPanelInner,
+.main,
+.footer {
+  max-width: var(--width);
   margin: 0 auto;
-  padding: 28px 32px 24px;
-  text-align: center;
-  position: relative;
-}
-
-/* Na desktopu se obal "rozpustí" → tlačítka se pozicují absolutně po stranách.
-   Na mobilu (viz @media) se z něj stane flex řádek s tlačítky vedle sebe. */
-.headerBtns {
-  display: contents;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .title {
-  font-size: 34px;
-  font-weight: 700;
-  color: #1c1917;
-  letter-spacing: -0.5px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 50px;
+  line-height: 1.1;
+  letter-spacing: -1.8px;
 }
 
 .jicLogo {
-  height: 28px;
-  vertical-align: middle;
+  display: inline-block;
+  height: 0.62em;
+  margin-left: 0.12em;
 }
 
 .date {
-  display: block;
-  font-size: 22px;
-  color: #57534e;
-  font-weight: 500;
-  margin-top: 4px;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -1.6px;
 }
 
-/* Main */
-.main {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 32px 32px;
+/* Lišta s tlačítky */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #ffffff;
+}
+
+.toolbarInner {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
+  gap: 10px;
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
 
-/* Random pick */
-.randomBtn {
-  position: absolute;
-  right: 32px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  color: #78716c;
-  border: 1px solid #e7e5e4;
-  padding: 8px 18px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
+.btn {
+  background: #ffffff;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
 
-.randomBtn:hover {
-  border-color: #7c3aed;
-  color: #7c3aed;
+.btn:hover,
+.btnActive {
+  background: #e1dce6;
 }
 
-.randomBtn:active {
-  transform: translateY(-50%) scale(0.97);
+.btnMain {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.btnMain:hover {
+  background: #4a078a;
 }
 
 /* Filtr alergenů */
-.allergenBtn {
-  position: absolute;
-  left: 32px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  color: #78716c;
-  border: 1px solid #e7e5e4;
-  padding: 8px 18px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
-  white-space: nowrap;
-}
-
-.allergenBtn:hover {
-  border-color: #dc2626;
-  color: #dc2626;
-}
-
-.allergenBtnActive {
-  border-color: #dc2626;
-  color: #dc2626;
-  background: #fef2f2;
-}
-
-.allergenPanel {
-  background: #ffffff;
-  border-bottom: 1px solid #e7e5e4;
-}
-
 .allergenPanelInner {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 18px 32px 22px;
+  padding-top: 8px;
+  padding-bottom: 20px;
 }
 
 .allergenPanelHead {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
 }
 
 .allergenPanelTitle {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1c1917;
+  font-family: var(--serif);
+  font-size: 26px;
+  letter-spacing: -0.6px;
 }
 
 .allergenClear {
   background: none;
   border: none;
-  color: #dc2626;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.allergenClear:hover {
+  color: inherit;
+  font-size: 15px;
   text-decoration: underline;
+  cursor: pointer;
 }
 
 .allergenGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px 18px;
 }
 
 .allergenOption {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  color: #44403c;
+  font-size: 16px;
+  padding: 5px 0;
   cursor: pointer;
-  padding: 4px 0;
 }
 
 .allergenOption input {
-  width: 17px;
-  height: 17px;
-  accent-color: #dc2626;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.allergenNum {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #f5f5f4;
-  color: #78716c;
-  font-size: 12px;
-  font-weight: 600;
+  width: 18px;
+  height: 18px;
+  accent-color: #640aba;
   flex-shrink: 0;
 }
 
 .allergenIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 22px;
-  font-size: 17px;
-  line-height: 1;
+  text-align: center;
   flex-shrink: 0;
 }
 
-.allergenNote {
-  margin-top: 14px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #a8a29e;
-}
-
-.randomResult {
-  padding: 14px 24px;
-  text-align: center;
-  background: #ffffff;
-  border: 2px dashed #c4b5fd;
-  border-radius: 12px;
-}
-
-.randomMessage {
-  font-size: 15px;
-  color: #a78bfa;
-}
-
-.randomMeal {
-  font-size: 24px;
+.allergenNum {
+  min-width: 18px;
   font-weight: 700;
-  color: #1c1917;
-  margin-top: 4px;
 }
 
-.randomRestaurant {
-  font-size: 16px;
-  color: #78716c;
-  margin-top: 6px;
+.allergenNote {
+  margin-top: 12px;
+  font-size: 14px;
 }
 
-/* Rain banner */
+/* Počasí */
 .rainBanner {
-  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  border-radius: 0;
-  font-size: 15px;
-  color: #4338ca;
   width: fit-content;
-  margin: 20px auto -12px;
+  margin: 8px auto 12px;
+  padding: 0 24px;
+  font-size: 16px;
 }
 
 .rainIcon {
@@ -253,207 +183,191 @@
   font-size: 20px;
 }
 
-/* Weekend */
-.weekendMessage {
-  text-align: center;
-  padding: 80px 32px;
-  font-size: 20px;
-  color: #78716c;
-  line-height: 1.6;
-}
-
-/* Restaurant card */
-.restaurant {
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-left: 4px solid #a8a29e;
-  overflow: hidden;
-}
-
-.restaurantHeader {
-  padding: 20px 26px 0;
+/* Obsah */
+.main {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 8px;
+  padding-bottom: 32px;
 }
 
-.restaurantName {
-  font-size: 26px;
-  font-weight: 700;
-  color: #1c1917;
-  letter-spacing: -0.3px;
+.cards {
+  display: grid;
+  gap: 20px;
 }
 
-/* Menu */
-.menuSection {
-  padding: 16px 26px 22px;
+.randomResult {
+  padding: 24px 32px;
+  background: var(--ink);
+  color: #ffffff;
 }
 
-.menuGroup {
-  margin-bottom: 20px;
-}
-
-.menuGroup:last-child {
-  margin-bottom: 0;
-}
-
-.menuGroupLabel {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  color: #d97706;
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid #f5f5f4;
-}
-
-.menuItem {
-  display: flex;
-  align-items: center;
-  padding: 10px 0;
-  border-bottom: 1px solid #f5f5f4;
-  gap: 8px;
-}
-
-.menuItem:last-child {
-  border-bottom: none;
-}
-
-.menuItemName {
-  font-size: 17px;
-  line-height: 1.45;
-  flex: 1;
-  color: #1c1917;
-}
-
-.menuItemPrice {
+.randomMessage {
   font-size: 16px;
-  font-weight: 600;
-  color: #78716c;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  margin-left: auto;
 }
 
-.noAllergenNote {
-  margin-top: 10px;
-  font-size: 13px;
-  color: #a8a29e;
-  font-style: italic;
+.randomMeal {
+  font-family: var(--serif);
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  margin: 4px 0 6px;
 }
 
-/* Closed */
-.closedMessage {
-  padding: 20px 26px 24px;
-  color: #a8a29e;
-  font-size: 16px;
-  font-style: italic;
-}
-
-.closedMessage a {
-  color: #b45309;
-}
-
-/* Zavřeno, dovolená, svátek */
-.closure {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 16px 26px 22px;
-}
-
-.closureArt {
-  width: 150px;
-  flex-shrink: 0;
-  line-height: 0;
-}
-
-.closureTitle {
-  font-size: 20px;
+.randomRestaurant {
+  font-size: 17px;
   font-weight: 700;
-  color: #1c1917;
 }
 
-.closureReason {
-  margin: 2px 0;
+.favoritesSection {
+  padding: 22px 32px;
+  border: 2px solid var(--ink);
+}
+
+.favoritesTitle {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.favoriteItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 24px;
+  padding: 8px 0;
   font-size: 17px;
-  color: #1c1917;
 }
 
-.closureText {
-  font-size: 17px;
-  color: #57534e;
+.favoriteRestaurant {
+  text-align: right;
 }
 
-/* Vzkaz z redakce */
 .note {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 24px;
-  background: #fef3c7;
-  border: 1px solid #fcd34d;
+  padding: 16px 32px;
+  background: #fed875;
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.noteBtn {
-  font: inherit;
-  font-size: 14px;
+.noteBtn,
+.unhideBtn {
   background: #ffffff;
-  border: 1px solid #d97706;
-  color: #92400e;
-  padding: 6px 14px;
-  cursor: pointer;
+  color: var(--ink);
+  border: none;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-/* Loading */
-.loading {
-  text-align: center;
-  padding: 80px 32px;
-  color: #a8a29e;
-  font-size: 17px;
+/* Restaurace */
+.restaurant {
+  background: var(--tone);
+  padding: 30px 32px 32px;
+  min-width: 0;
 }
 
-/* Footer */
-.footer {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 24px 32px 36px;
-  text-align: center;
+.restaurantHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
-.footer p {
-  font-size: 13px;
-  color: #a8a29e;
+.restaurantName {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: -1.1px;
 }
 
-.footer a {
-  color: #a8a29e;
+.restaurantName a {
+  color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid #d6d3d1;
-  transition: color 0.15s;
 }
 
-.footer a:hover {
-  color: #d97706;
+.restaurantName a::after {
+  content: "\2197" / "";
+  margin-left: 0.3em;
+  font: 400 0.5em var(--font-sans), sans-serif;
+  vertical-align: 0.35em;
+  opacity: 0.55;
 }
 
-/* Favorite button */
+.restaurantName a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.hideBtn {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.55;
+  font-size: 16px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -14px -12px 0;
+  cursor: pointer;
+}
+
+.hideBtn:hover {
+  opacity: 1;
+}
+
+.menuGroup + .menuGroup {
+  margin-top: 22px;
+}
+
+.menuGroupLabel {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  padding-bottom: 6px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(100, 10, 186, 0.28);
+}
+
+.menuItemName {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.menuItemPrice {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .favBtn {
   background: none;
   border: none;
+  color: inherit;
+  /* ikona 16 px, ale plocha na klepnutí 44 px */
+  padding: 14px;
+  line-height: 0;
+  align-self: flex-start;
+  margin: -9px -14px -14px;
   cursor: pointer;
-  font-size: 16px;
-  padding: 0;
-  margin: 0;
-  line-height: 1;
-  flex-shrink: 0;
-  width: 18px;
-  text-align: center;
   transition: transform 0.15s;
 }
 
@@ -461,208 +375,209 @@
   transform: scale(1.2);
 }
 
-.heartEmpty {
+.heart {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.6;
+}
+
+.heartFull {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.veggieBadge {
+  width: 20px;
+  height: 20px;
+  margin-left: 8px;
+  vertical-align: -4px;
+  mix-blend-mode: multiply;
+}
+
+.noAllergenNote {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.unknownAllergens {
   display: block;
+  font-size: 14px;
 }
 
-/* Favorites section */
-.favoritesSection {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  padding: 18px 24px;
-}
-
-.favoritesTitle {
+.allergenWarning {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: #ffffff;
   font-size: 16px;
   font-weight: 600;
-  color: #1c1917;
-  margin-bottom: 12px;
 }
 
-.favoriteItem {
+.closedMessage {
+  font-size: 18px;
+  max-width: 60ch;
+}
+
+.closedMessage a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.closure {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 8px 0;
-  border-bottom: 1px solid #fecdd3;
+  align-items: center;
   gap: 24px;
+  font-size: 18px;
 }
 
-.favoriteItem:last-child {
-  border-bottom: none;
+.closureArt {
+  width: 160px;
+  flex-shrink: 0;
+  line-height: 0;
 }
 
-.favoriteMeal {
-  font-size: 17px;
-  color: #1c1917;
-  flex: 1;
+.closureTitle {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
 
-.favoriteRestaurant {
-  font-size: 16px;
-  color: #78716c;
-  white-space: nowrap;
-}
-
-/* Hide button */
-.hideBtn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 16px;
-  color: #d6d3d1;
-  padding: 0 0 0 4px;
-  margin-left: auto;
-  line-height: 1;
-  transition: color 0.15s;
-}
-
-.hideBtn:hover {
-  color: #78716c;
-}
-
-/* Hidden restaurants section */
 .hiddenSection {
-  border-top: 1px solid #e7e5e4;
-  padding-top: 16px;
+  padding-top: 8px;
 }
 
 .hiddenTitle {
-  font-size: 13px;
-  font-weight: 600;
-  color: #a8a29e;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 10px;
+  font-weight: 800;
+  margin-bottom: 4px;
 }
 
 .hiddenItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid #f5f5f4;
-}
-
-.hiddenItem:last-child {
-  border-bottom: none;
-}
-
-.hiddenName {
-  font-size: 16px;
-  color: #a8a29e;
+  padding: 8px 0;
+  border-top: 1px solid #e1dce6;
 }
 
 .unhideBtn {
-  background: none;
-  border: 1px solid #e7e5e4;
-  color: #78716c;
-  font-size: 13px;
-  padding: 4px 12px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  background: #e1dce6;
 }
 
-.unhideBtn:hover {
-  border-color: #78716c;
-  color: #1c1917;
+.weekendMessage,
+.loading {
+  padding: 80px 0;
+  text-align: center;
+  font-size: 20px;
 }
 
-/* Veggie badge */
-.veggieBadge {
-  display: inline-block;
-  margin-left: 8px;
-  width: 20px;
-  height: 20px;
-  vertical-align: middle;
+.footer {
+  padding-top: 8px;
+  padding-bottom: 40px;
+  font-size: 14px;
 }
 
-/* Responsive */
+.footer a {
+  color: inherit;
+}
+
+/* Úvod jako na jic.cz */
+.headerInner {
+  padding-top: 28px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.headText {
+  background: #fed875;
+  padding: 72px 44px;
+}
+
+.heroArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 @media (max-width: 640px) {
-  .headerInner {
-    padding: 18px 16px 14px;
+  .headerInner,
+  .toolbarInner,
+  .allergenPanelInner,
+  .main,
+  .footer {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .title {
-    font-size: 22px;
+    font-size: 27px;
+    letter-spacing: -1px;
   }
 
   .date {
-    font-size: 16px;
+    font-size: 20px;
+    letter-spacing: -0.6px;
   }
 
-  /* Tlačítka vedle sebe v jednom vycentrovaném řádku s mezerou */
-  .headerBtns {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 48px;
-    margin-top: 24px;
+  .toolbarInner {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 
-  .allergenBtn {
-    position: relative;
-    top: auto;
-    left: auto;
-    right: auto;
-    transform: none;
-    margin: 0;
-    font-size: 13px;
-    padding: 6px 14px;
-  }
-
-  .randomBtn {
-    position: static;
-    top: auto;
-    left: auto;
-    right: auto;
-    transform: none;
-    margin: 0;
-    font-size: 13px;
-    padding: 6px 14px;
-  }
-
-  .randomBtn:active {
-    transform: scale(0.97);
-  }
-
-  .allergenPanelInner {
-    padding: 16px;
+  .btn {
+    flex: 1 1 auto;
+    padding: 11px 6px;
+    font-size: 12px;
+    letter-spacing: 0;
   }
 
   .allergenGrid {
     grid-template-columns: 1fr 1fr;
-    gap: 6px 12px;
+    gap: 4px 12px;
   }
 
   .allergenOption {
-    font-size: 13px;
+    font-size: 14px;
     gap: 6px;
   }
 
-  .main {
-    padding: 16px;
-    gap: 14px;
+  .main,
+  .cards {
+    gap: 12px;
   }
 
-  .restaurantHeader {
-    padding: 16px 18px 0;
+  .headerInner {
+    padding-top: 12px;
+    grid-template-columns: 1fr 112px;
+  }
+
+  .headText {
+    padding: 20px 14px;
+  }
+
+  /* obrázek se výškou řídí nadpisem */
+  .heroArt {
+    height: 0;
+    min-height: 100%;
+  }
+
+  .restaurant {
+    padding: 20px 18px 22px;
   }
 
   .restaurantName {
-    font-size: 20px;
+    font-size: 28px;
+    letter-spacing: -0.8px;
   }
 
-  .menuSection {
-    padding: 12px 18px 16px;
-  }
-
-  .menuItemName {
-    font-size: 15px;
+  .menuItemName,
+  .menuItemPrice,
+  .closure,
+  .closedMessage {
+    font-size: 16px;
   }
 
   .closure {
-    padding: 12px 18px 18px;
     gap: 16px;
   }
 
@@ -671,15 +586,16 @@
   }
 
   .closureTitle {
-    font-size: 18px;
+    font-size: 19px;
   }
 
-  .closureReason,
-  .closureText {
-    font-size: 15px;
+  .randomResult,
+  .favoritesSection,
+  .note {
+    padding: 18px;
   }
 
-  .menuItemPrice {
-    font-size: 14px;
+  .randomMeal {
+    font-size: 25px;
   }
 }

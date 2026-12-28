@@ -3,17 +3,21 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
 import styles from "@/styles/Home.module.css";
 import { hasMenuData, isSettled } from "@/lib/menu";
+import { formatPrice } from "@/lib/text";
 import Advisor from "@/components/Advisor";
 import Blocked from "@/components/Blocked";
 import ClosureArt from "@/components/ClosureArt";
+import HeroArt from "@/components/HeroArt";
+import JicLogo from "@/components/JicLogo";
 import { readStored, writeStored } from "@/lib/stored";
 
-const RESTAURANT_COLORS = {
-  '8518': '#e74c3c',
-  '4931': '#3498db',
-  'bistro22': '#2ecc71',
-  'qwerty': '#f39c12',
-  '3884': '#9b59b6',
+// Pastely jic.cz přiřazené podle barev samotných podniků
+const TONES = {
+  '8518': '#f8d6ba', // Kancl: dřevěný interiér
+  '4931': '#bddcc7', // CEITEC: zelená
+  'bistro22': '#e1dce6', // Bistro 22: černobílé logo
+  'qwerty': '#fed875', // QWERTY: zlatá v logu
+  '3884': '#b6deff', // Jean Paul's: světle modrá
 };
 
 // Data z KV nesou datum scrapu ("3. 8. 2026"). Když ranní scrape spadne, zůstane v KV
@@ -108,6 +112,11 @@ function parseAllergenNums(str) {
   return str.split(',').map(t => parseInt(t, 10)).filter(n => !isNaN(n));
 }
 
+const hasKnownAllergens = (item) => parseAllergenNums(item.allergens).length > 0;
+
+// Ptát se na celé menu před filtrem: ten skryje právě jídla se známými alergeny.
+const statesAllergens = (menu) => ['soups', 'meals', 'weekly'].some(k => menu?.[k]?.some(hasKnownAllergens));
+
 function isFavorite(name, favs) {
   const n = normalize(name);
   return favs.some(f => normalize(f.name) === n);
@@ -123,7 +132,7 @@ const DAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek'
 const MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června',
   'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
 
-function MenuGroup({ label, items, favorites, onToggleFav }) {
+function MenuGroup({ label, items, favorites, onToggleFav, markUnknown }) {
   if (!items || items.length === 0) return null;
   return (
     <div className={styles.menuGroup}>
@@ -137,13 +146,14 @@ function MenuGroup({ label, items, favorites, onToggleFav }) {
               onClick={() => onToggleFav(item.name)}
               title={fav ? "Odebrat z oblíbených" : "Přidat do oblíbených"}
             >
-              {fav ? '❤️' : <svg className={styles.heartEmpty} viewBox="1 2 22 20" width="14" height="14"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="none" stroke="#d6d3d1" strokeWidth="1.5"/></svg>}
+              <svg className={fav ? styles.heartFull : styles.heart} viewBox="1 2 22 20" width="16" height="16" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" strokeWidth="1.5" /></svg>
             </button>
             <span className={styles.menuItemName}>
               {stripNumber(item.name)}
               {item.veggie && <img className={styles.veggieBadge} src="/vegetarian.png" alt="V" title="Vegetariánské" />}
+              {markUnknown && !hasKnownAllergens(item) && <span className={styles.unknownAllergens}>alergeny neznáme</span>}
             </span>
-            <span className={styles.menuItemPrice}>{item.price}</span>
+            <span className={styles.menuItemPrice}>{formatPrice(item.price)}</span>
           </div>
         );
       })}
@@ -151,18 +161,20 @@ function MenuGroup({ label, items, favorites, onToggleFav }) {
   );
 }
 
-function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat }) {
+function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat, filtersAllergens }) {
   const hasMenu = hasMenuData(r);
   // hadMenu = menu mělo položky, ale filtr alergenů je všechny skryl
   const allFilteredOut = !hasMenu && hadMenu;
   // restaurace, která u žádné položky neuvádí alergeny (např. Kancl Bistro na menicka)
-  const items = hasMenu ? [...(r.menu.soups || []), ...(r.menu.meals || []), ...(r.menu.weekly || [])] : [];
-  const noAllergenInfo = items.length > 0 && items.every(i => !i.allergens);
+  const noAllergenInfo = !r.statesAllergens;
+  const markUnknown = filtersAllergens && !noAllergenInfo;
 
   return (
-    <div className={styles.restaurant} style={{ borderLeftColor: RESTAURANT_COLORS[r.id] || '#a8a29e' }}>
+    <div className={styles.restaurant} style={{ '--tone': TONES[r.id] || '#e1dce6' }}>
       <div className={styles.restaurantHeader}>
-        <span className={styles.restaurantName}>{r.name}</span>
+        <h2 className={styles.restaurantName}>
+          {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" title="Otevřít web podniku">{r.name}</a> : r.name}
+        </h2>
         <button className={styles.hideBtn} onClick={() => onHide(r.id)} title="Skrýt restauraci">✕</button>
       </div>
 
@@ -188,10 +200,11 @@ function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat }
         </div>
       ) : (
         <div className={styles.menuSection}>
-          <MenuGroup label={r.menu.soups && r.menu.soups.length === 1 ? "Polévka" : "Polévky"} items={r.menu.soups} favorites={favorites} onToggleFav={onToggleFav} />
-          <MenuGroup label="Denní menu" items={r.menu.meals} favorites={favorites} onToggleFav={onToggleFav} />
-          <MenuGroup label="Týdenní nabídka" items={r.menu.weekly} favorites={favorites} onToggleFav={onToggleFav} />
-          {noAllergenInfo && <div className={styles.noAllergenNote}>Restaurace neuvádí alergeny.</div>}
+          {noAllergenInfo && filtersAllergens && <div className={styles.allergenWarning}>Podnik neuvádí alergeny, filtr tu proto jídla neskrývá. Zeptej se obsluhy.</div>}
+          <MenuGroup label={r.menu.soups && r.menu.soups.length === 1 ? "Polévka" : "Polévky"} items={r.menu.soups} favorites={favorites} onToggleFav={onToggleFav} markUnknown={markUnknown} />
+          <MenuGroup label="Denní menu" items={r.menu.meals} favorites={favorites} onToggleFav={onToggleFav} markUnknown={markUnknown} />
+          <MenuGroup label="Týdenní nabídka" items={r.menu.weekly} favorites={favorites} onToggleFav={onToggleFav} markUnknown={markUnknown} />
+          {noAllergenInfo && !filtersAllergens && <div className={styles.noAllergenNote}>Podnik neuvádí alergeny.</div>}
         </div>
       )}
     </div>
@@ -223,9 +236,11 @@ export default function Home() {
   const [excluded, setExcluded] = useState([]);
   const [hideMeat, setHideMeat] = useState(false);
   const [showAllergenPanel, setShowAllergenPanel] = useState(false);
+  const [showAdvisor, setShowAdvisor] = useState(false);
   const [blockedUntil, setBlockedUntil] = useState(null);
   const [note, setNote] = useState(null);
   const staleRetried = useRef(false);
+  const header = useRef(null);
   // Stránka je předgenerovaná při nasazení, datum proto až v prohlížeči — jinak by se
   // na okamžik ukázal den posledního nasazení.
   const [mounted, setMounted] = useState(false);
@@ -404,7 +419,7 @@ export default function Home() {
 
   // Visible and hidden restaurant lists (menu už profiltrované přes alergeny)
   const visibleRestaurants = (data?.restaurants?.filter(r => !hidden.includes(r.id)) || [])
-    .map(r => ({ ...r, menu: filterMenu(r.menu), hadMenu: hasMenuData(r) }));
+    .map(r => ({ ...r, menu: filterMenu(r.menu), hadMenu: hasMenuData(r), statesAllergens: statesAllergens(r.menu) }));
   const hiddenRestaurants = data?.restaurants?.filter(r => hidden.includes(r.id)) || [];
 
   // Find old favorites that are in today's menu
@@ -420,6 +435,13 @@ export default function Home() {
         }
       }
     }
+  }
+
+  // Na mobilu (i naležato) úvod zabere půl obrazovky a víc, proto se odroluje až k liště s tlačítky.
+  function scrollToTools(behavior) {
+    const small = window.innerWidth <= 640 || window.innerHeight <= 600;
+    const top = small ? header.current.offsetHeight : 0;
+    window.scrollTo({ top, behavior });
   }
 
   function pickRandom() {
@@ -443,18 +465,21 @@ export default function Home() {
     const pick = filtered[Math.floor(Math.random() * filtered.length)];
     const msg = RANDOM_MESSAGES[Math.floor(Math.random() * RANDOM_MESSAGES.length)];
     setRandomPick({ ...pick, message: msg });
-    if (window.innerWidth <= 640) {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    }
+    // Výsledek je nahoře: otevřený panel by ho odsunul a z půlky stránky by nebyl vidět.
+    setShowAdvisor(false);
+    setShowAllergenPanel(false);
+    scrollToTools('instant');
     confetti({
       particleCount: 35,
       spread: 55,
       startVelocity: 35,
       ticks: 90,
       origin: { x: 0.5, y: 0.6 },
-      colors: ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#d97706'],
+      colors: ['#640aba', '#fed875', '#b6deff', '#bddcc7'],
     });
   }
+
+  const filterCount = excluded.length + (hideMeat ? 1 : 0);
 
   if (blockedUntil) {
     return (
@@ -476,38 +501,58 @@ export default function Home() {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta property="og:title" content="Obědy v okolí JIC" />
         <meta property="og:description" content="Denní menu restaurací v okolí JIC Brno — Kancl Bistro, Jídelna CEITEC, Bistro 22, QWERTY, Jean Paul's" />
-        <meta property="og:image" content="https://jicobedy.cz/og-image.png" />
+        <meta property="og:image" content="https://jicobedy.cz/og-image.png?v=2" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta property="og:type" content="website" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </Head>
 
-      <header className={styles.header}>
+      <div className={styles.page}>
+      <header ref={header} className={styles.header}>
         <div className={styles.headerInner}>
-          <h1 className={styles.title}>Obědy v okolí <img className={styles.jicLogo} src="/jic.png" alt="JIC" /></h1>
-          <span className={styles.date}>{dateStr}</span>
-          <div className={styles.headerBtns}>
-            {!isWeekend && (
-              <button
-                className={`${styles.allergenBtn} ${excluded.length > 0 || hideMeat ? styles.allergenBtnActive : ''}`}
-                onClick={() => setShowAllergenPanel(v => {
-                  const next = !v;
-                  if (next) window.scrollTo({ top: 0, behavior: 'smooth' });
-                  return next;
-                })}
-              >
-                🚫&nbsp;&nbsp;Filtr – co nejím{(excluded.length + (hideMeat ? 1 : 0)) > 0 ? ` (${excluded.length + (hideMeat ? 1 : 0)})` : ''}
-              </button>
-            )}
-            {!isWeekend && visibleRestaurants.length > 0 && (
-              <button className={styles.randomBtn} onClick={pickRandom}>
-                🎲&nbsp;&nbsp;Náhodné jídlo
-              </button>
-            )}
+          <div className={styles.headText}>
+            <h1 className={styles.title}>Obědy v okolí <JicLogo className={styles.jicLogo} /></h1>
+            <p className={styles.date}>{dateStr}</p>
           </div>
+          <HeroArt className={styles.heroArt} />
         </div>
       </header>
+
+      {!isWeekend && (
+        <div className={styles.toolbar}>
+          <div className={styles.toolbarInner}>
+            {data?.restaurants?.length > 0 && (
+              <button
+                className={`${styles.btn} ${styles.btnMain}`}
+                aria-expanded={showAdvisor}
+                aria-controls="poradce"
+                onClick={() => {
+                  if (!showAdvisor) scrollToTools('smooth');
+                  setShowAdvisor(!showAdvisor);
+                  setShowAllergenPanel(false);
+                }}
+              >
+                Chci poradit
+              </button>
+            )}
+            {visibleRestaurants.length > 0 && (
+              <button className={styles.btn} onClick={pickRandom}>Náhodné jídlo</button>
+            )}
+            <button
+              className={`${styles.btn} ${filterCount > 0 ? styles.btnActive : ''}`}
+              aria-expanded={showAllergenPanel}
+              onClick={() => {
+                if (!showAllergenPanel) scrollToTools('smooth');
+                setShowAllergenPanel(!showAllergenPanel);
+                setShowAdvisor(false);
+              }}
+            >
+              Co nejím{filterCount > 0 ? ` (${filterCount})` : ''}
+            </button>
+          </div>
+        </div>
+      )}
 
       {!isWeekend && showAllergenPanel && (
         <div className={styles.allergenPanel}>
@@ -573,6 +618,7 @@ export default function Home() {
           <>
             {data?.restaurants?.length > 0 && (
               <Advisor
+                open={showAdvisor}
                 filter={{ hidden, allergens: excluded, hideMeat }}
                 onBlocked={(until) => { writeStored('utrum', until); setBlockedUntil(until); window.scrollTo(0, 0); }}
               />
@@ -582,17 +628,17 @@ export default function Home() {
               <div className={styles.randomResult}>
                 <div className={styles.randomMessage}>{randomPick.message}</div>
                 <div className={styles.randomMeal}>{stripNumber(randomPick.meal.name)}</div>
-                <div className={styles.randomRestaurant}>{randomPick.restaurant} {randomPick.meal.price && `· ${randomPick.meal.price}`}</div>
+                <div className={styles.randomRestaurant}>{randomPick.restaurant} {randomPick.meal.price && `· ${formatPrice(randomPick.meal.price)}`}</div>
               </div>
             )}
 
             {todayFavorites.length > 0 && (
               <div className={styles.favoritesSection}>
-                <div className={styles.favoritesTitle}>❤️&nbsp;&nbsp;&nbsp;Tvoje oblíbená jídla dnes v nabídce</div>
+                <div className={styles.favoritesTitle}>Tvoje oblíbená jídla dnes v nabídce</div>
                 {todayFavorites.map((f, i) => (
                   <div key={i} className={styles.favoriteItem}>
                     <span className={styles.favoriteMeal}>{stripNumber(f.meal.name)}</span>
-                    <span className={styles.favoriteRestaurant}>{f.restaurant} {f.meal.price && `· ${f.meal.price}`}</span>
+                    <span className={styles.favoriteRestaurant}>{f.restaurant} {f.meal.price && `· ${formatPrice(f.meal.price)}`}</span>
                   </div>
                 ))}
               </div>
@@ -604,7 +650,9 @@ export default function Home() {
               <div className={styles.loading}>Načítám menu...</div>
             ) : (
               <>
-                {[...visibleRestaurants].sort((a, b) => cardOrder(a) - cardOrder(b)).map(r => <RestaurantCard key={r.id} r={r} hadMenu={r.hadMenu} favorites={favorites} onToggleFav={toggleFav} onHide={toggleHide} hideMeat={hideMeat} />)}
+                <div className={styles.cards}>
+                {[...visibleRestaurants].sort((a, b) => cardOrder(a) - cardOrder(b)).map(r => <RestaurantCard key={r.id} r={r} hadMenu={r.hadMenu} favorites={favorites} onToggleFav={toggleFav} onHide={toggleHide} hideMeat={hideMeat} filtersAllergens={excluded.length > 0} />)}
+                </div>
 
                 {hiddenRestaurants.length > 0 && (
                   <div className={styles.hiddenSection}>
@@ -626,6 +674,7 @@ export default function Home() {
       <footer className={styles.footer}>
         <p>Data z <a href="https://www.menicka.cz" target="_blank" rel="noopener noreferrer">menicka.cz</a> a webů restaurací</p>
       </footer>
+      </div>
     </>
   );
 }

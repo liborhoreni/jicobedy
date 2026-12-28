@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from '@/styles/Advisor.module.css';
 import { writeStored } from '@/lib/stored';
 
 const MAX = 300;
 
-// "Chci poradit": jedno pole, odpověď poradce a nejvýš tři jídla.
-export default function Advisor({ filter, onBlocked }) {
+// Otevírá se tlačítkem "Chci poradit": jedno pole, odpověď poradce a nejvýš tři jídla.
+export default function Advisor({ open, filter, onBlocked }) {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
+  const input = useRef(null);
+
+  useEffect(() => { if (open) input.current?.focus({ preventScroll: true }); }, [open]);
 
   async function ask(e) {
     e.preventDefault();
@@ -37,22 +40,23 @@ export default function Advisor({ filter, onBlocked }) {
   const cards = picks.length === 1 && picks[0].price && answer.message.includes(picks[0].price.match(/\d+/)[0]) ? [] : picks;
 
   return (
-    <section className={styles.box} aria-label="Chci poradit">
+    <section id="poradce" className={styles.box} hidden={!open} aria-label="Chci poradit">
       <form className={styles.form} onSubmit={ask}>
         <label className={styles.label} htmlFor="chut">Na co máš chuť?</label>
         <div className={styles.row}>
           <input
             id="chut"
+            ref={input}
             className={styles.input}
             value={question}
             onChange={e => setQuestion(e.target.value)}
             maxLength={MAX}
-            placeholder="Třeba kuře, něco lehkého nebo do 150 Kč"
+            placeholder="kuře, něco zdravého, něco levného…"
             autoComplete="off"
             enterKeyHint="send"
           />
           <button className={styles.ask} disabled={busy || question.trim().length < 2}>
-            {busy ? 'Vybírám…' : 'Chci poradit'}
+            {busy ? 'Vybírám…' : 'Poradit'}
           </button>
         </div>
       </form>
@@ -77,10 +81,7 @@ export default function Advisor({ filter, onBlocked }) {
           </div>
         )}
       </div>
-      <p className={styles.note}>
-        Odpovídá AI. Nepiš sem osobní údaje.
-        {question.length > MAX - 60 && ` Zbývá ${MAX - question.length} znaků.`}
-      </p>
+      {question.length > MAX - 60 && <p className={styles.note}>Zbývá {MAX - question.length} znaků.</p>}
     </section>
   );
 }
