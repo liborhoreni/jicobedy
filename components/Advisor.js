@@ -78,7 +78,7 @@ export default function Advisor({ filter, onBlocked }) {
         )}
       </div>
       <p className={styles.note}>
-        Odpovídá AI. Dotazy ukládáme na 90 dní, nepiš sem osobní údaje.
+        Odpovídá AI. Nepiš sem osobní údaje.
         {question.length > MAX - 60 && ` Zbývá ${MAX - question.length} znaků.`}
       </p>
     </section>

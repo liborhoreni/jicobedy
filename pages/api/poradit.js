@@ -10,7 +10,7 @@ export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '8kb' }
 
 const PER_HOUR = 20;             // na jeden prohlížeč
 const PER_DAY_FROM_NETWORK = 400; // na jednu síť; celý JIC má jednu adresu, proto tolik
-const DAILY_BUDGET_USD = 5;      // strop pro všechny dohromady
+const DAILY_BUDGET_USD = 1;      // strop pro všechny dohromady
 
 const strings = (a) => (Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 20) : []);
 const numbers = (a) => (Array.isArray(a) ? a.filter(Number.isInteger).slice(0, 14) : []);

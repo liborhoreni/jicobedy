@@ -98,7 +98,7 @@ export default function Redakce() {
 
       <section>
         <h2>Co lidi píšou poradci</h2>
-        <p>Dnešní útrata {spentToday.toFixed(2)} USD z denního stropu 5 USD.</p>
+        <p>Dnešní útrata {spentToday.toFixed(2)} USD z denního stropu 1 USD.</p>
         <label className={s.check}><input type="checkbox" checked={onlyBad} onChange={e => setOnlyBad(e.target.checked)} /> Jen mimo téma a pokusy o hack</label>
         {rows.length === 0 ? <p>Zatím nic.</p> : (
           <div className={s.scroll}>
