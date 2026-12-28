@@ -106,7 +106,7 @@ export default function Redakce() {
         <p>{collection.at ? `Naposledy ${when(collection.at)}` : 'Zatím neproběhl'}</p>
         <ul className={s.plain}>
           {collection.restaurants.map(r => (
-            <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}</li>
+            <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}{r.warning && <span className={s.bad}> (bez alergenů: {r.warning})</span>}</li>
           ))}
         </ul>
         <MailTest />

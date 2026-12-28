@@ -15,6 +15,7 @@ const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
 const { findPdfs, noticeOnPage, fromJeanPauls } = await import('../lib/sources/jeanpauls.js');
 const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
 const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
+const { toPosts } = await import('../lib/sources/apify.js');
 const { parsePage, fromQwertyWeb } = await import('../lib/sources/qwerty.js');
 const { firstOf, orElse, keepAllergens } = await import('../lib/collect.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
@@ -267,6 +268,51 @@ test('Facebook: staré zavření bez konce a menu na fotce', async () => {
   } finally { globalThis.fetch = realFetch; }
 });
 
+test('Apify: platí se, jen když je potřeba, a nejvýš jednou za hodinu', async () => {
+  assert.deepEqual(toPosts([{ time: '2027-01-02T10:00:00Z' }, { text: 'a', time: '2027-01-03T10:00:00Z', media: [{ thumbnail: 'https://a.cz/f.jpg' }] }, { error: 'x' }])
+    .map(p => [p.text, p.photo]), [['a', 'https://a.cz/f.jpg'], ['', null]]);
+
+  const page = { id: 'placeny', name: 'Test', page: 'https://www.facebook.com/x/', paid: true };
+  const closedText = 'Prázdniny 21. 12. až 1. 1., zavřeno';
+  const key = `cteni:2:${createHash('sha256').update(closedText).update('').digest('hex').slice(0, 32)}`;
+  await kv.set(key, reading({ closure: { type: 'dovolena', from: '2026-12-21', to: '2027-01-01', reopen: null } }));
+  let runs = 0, status = 'RUNNING', postsDown = true;
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'zkouska';
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/runs?')) runs++;
+    if (postsDown && String(url).includes('/datasets/')) return new Response('', { status: 502 });
+    return Response.json(String(url).includes('/datasets/') ? [{ text: closedText, time: new Date().toISOString() }]
+      : { data: { id: 'b1', status, defaultDatasetId: 'd1' } });
+  };
+  try {
+    await assert.rejects(fromFacebook(kv, page, '2026-12-28'), /ještě stahuje/);
+    status = 'SUCCEEDED';
+    await assert.rejects(fromFacebook(kv, page, '2026-12-28'), /502/);
+    postsDown = false;
+    assert.equal((await fromFacebook(kv, page, '2026-12-28')).closure.to, '2027-01-01', 'nedokončené stažení se dočte');
+    assert.equal(runs, 1);
+    globalThis.fetch = async () => { throw new Error('nemá se volat'); };
+    assert.equal((await fromFacebook(kv, page, '2026-12-29')).closure.to, '2027-01-01');
+    assert.deepEqual(await fromFacebook(kv, page, '2027-01-04'), { menu: null, closure: null }, 'po prázdninách brzda pustí jen uložené příspěvky');
+
+    // Výpadek Apify: menu na nový týden z dřív stažených příspěvků se použije.
+    const early = 'MENU 4.–8. 1. 100 Kč 110 Kč 120 Kč';
+    await kv.set(`cteni:2:${createHash('sha256').update(early).update('').digest('hex').slice(0, 32)}`,
+      reading({ kind: 'menu', from: '2027-01-04', to: '2027-01-08', week: { soups: [], meals: [it('Guláš')] } }));
+    await kv.set('apify:prispevky:driv', [{ text: early, time: Math.floor(Date.now() / 1000), photo: null }]);
+    assert.equal((await fromFacebook(kv, { ...page, id: 'driv' }, '2027-01-04')).menu.weekly[0].name, 'Guláš');
+
+    // Ztracená odpověď se do týdenního stropu počítá, odmítnuté stažení ne.
+    const tries = (id) => kv.get(`apify:pokusy:${id}:2026-12-28`);
+    await assert.rejects(fromFacebook(kv, { ...page, id: 'ztraceny' }, '2026-12-28'), /nemá se volat/);
+    assert.equal(await tries('ztraceny'), 1);
+    globalThis.fetch = async () => new Response('', { status: 402 });
+    await assert.rejects(fromFacebook(kv, { ...page, id: 'odmitnuty' }, '2026-12-28'), /limit/);
+    assert.equal(await tries('odmitnuty'), 0);
+  } finally { globalThis.fetch = realFetch; delete process.env.APIFY_TOKEN; }
+});
+
 test('výmysly proti textu PDF', () => {
   const hay = lettersOnly('Segedínský guláš, houskový knedlík /1a,3/ 175,- Smažená  gouda 185,-');
   assert.ok(isInText({ name: 'Segedínský guláš, houskový knedlík', price: '175,-' }, hay));
@@ -409,7 +455,7 @@ test('QWERTY z vlastního webu a přednost zdroje s alergeny', async () => {
   const without = menu(''), withA = menu('1, 3');
   const down = async () => { throw new Error('výpadek'); };
   assert.equal(await firstOf('x', [async () => without, async () => withA]), withA);
-  assert.equal(await firstOf('x', [async () => without, down]), without);
+  assert.equal((await firstOf('x', [async () => without, down])).menu, without.menu);
   const big = { menu: { meals: Array.from({ length: 8 }, (_, i) => ({ name: `Jídlo ${i}`, allergens: '' })) }, closure: null };
   assert.equal(await firstOf('x', [async () => big, async () => withA]), big, 'jedno jídlo nenahradí celé menu');
   assert.equal(await firstOf('x', [async () => without, async () => menu('3 ks')]), without, 'počet kusů nejsou alergeny');

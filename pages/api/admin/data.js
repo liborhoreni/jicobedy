@@ -28,7 +28,7 @@ export default async function handler(req, res) {
       at: menus?.scrapedAt || null,
       date: menus?.date || null,
       restaurants: (menus?.restaurants || []).map(r => ({
-        name: r.name, ok: isSettled(r), error: r.error || null, closure: r.closure?.title || null,
+        name: r.name, ok: isSettled(r), error: r.error || null, warning: r.warning || null, closure: r.closure?.title || null,
       })),
     },
   });
