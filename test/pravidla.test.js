@@ -15,6 +15,8 @@ const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
 const { findPdfs } = await import('../lib/sources/jeanpauls.js');
 const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
 const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
+const { parsePage, fromQwertyWeb } = await import('../lib/sources/qwerty.js');
+const { firstOf, keepAllergens } = await import('../lib/collect.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
 const { isAlertTime, buildAlert, sendAlert } = await import('../lib/alert.js');
@@ -285,4 +287,59 @@ test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async
     delete process.env.MAILGUN_API_KEY;
     delete process.env.ALERT_EMAIL;
   }
+});
+
+test('QWERTY z vlastního webu a přednost zdroje s alergeny', async () => {
+  const html = '<header>Menu</header><main><div class="b-text"><p><strong>Menu 7.12.-11.12.2026</strong><br>Pondělí</p>'
+    + '<table><tr><td>Chicken butter</td><td>180 Kč</td><td>7</td></tr><tr><td>Sekaná</td><td>180 Kč</td><td>1,3,7</td></tr><tr><td>Steak</td><td>205 Kč</td><td>6,7</td></tr></table></div></main><footer>x</footer>';
+  const page = parsePage(html);
+  assert.equal(page.text, 'Menu 7.12.-11.12.2026\nPondělí\nChicken butter 180 Kč 7\nSekaná 180 Kč 1,3,7\nSteak 205 Kč 6,7');
+  assert.equal(parsePage('<main><img src="//cdn.cz/menu.jpg?ph=1"></main>').photo, 'https://cdn.cz/menu.jpg?ph=1');
+
+  const item = { name: 'Chicken butter', price: '180 Kč', allergens: '7' };
+  await kv.set(`cteni:2:${createHash('sha256').update(page.text).update('').digest('hex').slice(0, 32)}`, {
+    kind: 'menu', from: '2026-12-07', to: '2026-12-11', readDay: '2026-12-07', closure: null, standing: [],
+    days: [{ date: '2026-12-07', closed: false, soups: [], meals: [item] }], week: { soups: [], meals: [] },
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  try {
+    assert.deepEqual((await fromQwertyWeb(kv, '2026-12-07')).menu.meals, [item]);
+    assert.equal((await fromQwertyWeb(kv, '2026-12-14')).menu, null, 'staré menu se neukáže');
+
+    // Čtení textu o zavření spadne, menu na fotce se přesto najde.
+    const closedText = 'V pátek zavřeno', jpg = Buffer.from('\xff\xd8\xffqwerty', 'latin1');
+    await kv.set(`cteni:2:${createHash('sha256').update(jpg).update(closedText).digest('hex').slice(0, 32)}`, {
+      kind: 'menu', from: '2026-12-07', to: '2026-12-11', readDay: '2026-12-07', closure: null, standing: [], days: [], week: { soups: [], meals: [item] },
+    });
+    const textKey = `cteni:2:${createHash('sha256').update(closedText).update('').digest('hex').slice(0, 32)}`;
+    const flaky = { ...kv, get: async (k) => { if (k === textKey) throw new Error('výpadek čtení'); return kv.get(k); } };
+    globalThis.fetch = async (url) => new Response(String(url).includes('.jpg') ? jpg : `<main><p>${closedText}</p><img src="https://a.cz/m.jpg"></main>`);
+    assert.deepEqual((await fromQwertyWeb(flaky, '2026-12-08')).menu.weekly, [item]);
+
+    // Ceny bez "Kč" a datum jen u dne, ne v nadpisu.
+    const bare = 'Pondělí 7.12. Chicken butter 180';
+    await kv.set(`cteni:2:${createHash('sha256').update(bare).update('').digest('hex').slice(0, 32)}`, {
+      kind: 'menu', from: null, to: null, readDay: '2026-12-07', closure: null, standing: [],
+      days: [{ date: '2026-12-07', closed: false, soups: [], meals: [item] }], week: { soups: [], meals: [] },
+    });
+    globalThis.fetch = async () => new Response(`<main><p>${bare}</p></main>`);
+    assert.deepEqual((await fromQwertyWeb(kv, '2026-12-07')).menu.meals, [item]);
+    assert.equal((await fromQwertyWeb(kv, '2026-12-14')).menu, null);
+    globalThis.fetch = async (url) => new Response(String(url).includes('.jpg') ? jpg : `<main><p>${closedText}</p><img src="https://a.cz/m.jpg"></main>`);
+    await assert.rejects(fromQwertyWeb(kv, '2026-12-08', Date.now() - 60000), /nestihlo/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const menu = (allergens) => ({ menu: { soups: [], meals: [{ name: 'Guláš', allergens }], weekly: [] }, closure: null });
+  const without = menu(''), withA = menu('1, 3');
+  const down = async () => { throw new Error('výpadek'); };
+  assert.equal(await firstOf('x', [async () => without, async () => withA]), withA);
+  assert.equal(await firstOf('x', [async () => without, down]), without);
+  assert.equal(await firstOf('x', [async () => without, async () => menu('3 ks')]), without, 'počet kusů nejsou alergeny');
+
+  const later = { meals: [{ name: 'Guláš', allergens: '' }, { name: 'Řízek', allergens: '' }] };
+  keepAllergens(later, withA.menu);
+  assert.deepEqual(later.meals.map(i => i.allergens), ['1, 3', '']);
 });

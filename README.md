@@ -4,7 +4,7 @@ Dnešní polední nabídka restaurací kolem JIC na jicobedy.cz, s poradcem „C
 
 ## Jak to funguje
 
-1. **Sběr** (`lib/collect.js`, zdroje v `lib/sources/`): weby restaurací, jejich PDF, menicka.cz (Kancl), vkládací okénko Facebooku (QWERTY, bez klíče a zdarma) a lepsimenu.cz jako záloha. PDF a fotky čte `lib/reader.js` přes AI, každý dokument jen jednou.
+1. **Sběr** (`lib/collect.js`, zdroje v `lib/sources/`): weby restaurací, jejich PDF, menicka.cz (Kancl), web QWERTY (záloha: vkládací okénko Facebooku, bez klíče a zdarma) a lepsimenu.cz jako záloha. Když první zdroj neuvádí alergeny, zkusí se další. PDF a fotky čte `lib/reader.js` přes AI, každý dokument jen jednou.
 2. **Stránka** (`pages/index.js`): menu, filtry, srdíčka, náhodné jídlo. Kdo nevaří, má u sebe obrázek, důvod a datum, kdy zase otevře.
 3. **Poradce** (`lib/advisor.js`): AI vidí jen veřejné menu a vrací čísla jídel. Názvy a ceny dosazuje kód, větu kontroluje `checkAnswer`.
 4. **Blokace** (`lib/visitor.js`): podle cookie, vždy jen jeden prohlížeč, nikdy IP adresa.
