@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.KV_LOCAL_FILE = path.join(os.tmpdir(), `jicobedy-test-${process.pid}.json`);
+const { detectClosure, closureCovers, describeClosure, holidayClosure, looksClosed } = await import('../lib/closure.js');
+const { nearestDay, holidayName, nextWorkday, mondayOf, isDayId } = await import('../lib/date.js');
+const { splitAllergens, priceNumber, formatPrice } = await import('../lib/text.js');
+const { parseDaily, lunchDayFor } = await import('../lib/sources/cookpoint.js');
+const { parseBistro22 } = await import('../lib/sources/bistro22.js');
+const { parseMenicka } = await import('../lib/sources/menicka.js');
+const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
+const { findPdfs } = await import('../lib/sources/jeanpauls.js');
+const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
+const { refreshFacebook } = await import('../lib/sources/facebook.js');
+const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
+const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
+const { localStore: kv } = await import('../lib/kv-local.js');
+
+test('datumy přes přelom roku a svátky', () => {
+  assert.equal(nearestDay(4, 1, '2026-12-28'), '2027-01-04');
+  assert.equal(nearestDay(28, 12, '2027-01-02'), '2026-12-28');
+  assert.equal(mondayOf('2027-01-03'), '2026-12-28');
+  assert.equal(holidayName('2027-03-26'), 'Velký pátek');
+  assert.equal(holidayName('2027-03-29'), 'Velikonoční pondělí');
+  assert.equal(nextWorkday('2026-12-31'), '2027-01-04');
+  assert.ok(!isDayId('2026-02-30'));
+});
+
+test('zavřeno a dovolená z textů na webu', () => {
+  const cp = detectClosure('Zavřeno - otevírame 4.1.2027 ,', '2026-12-29');
+  assert.equal(cp.reopen, '2027-01-04');
+  assert.ok(closureCovers(cp, '2026-12-29'));
+  assert.ok(!closureCovers(cp, '2027-01-04'));
+  assert.equal(describeClosure(cp).text, 'Znovu vaří 4. 1.');
+
+  const b = detectClosure('že od 21. 12. do 3. 1. bude z důvodu vánočních svátků zavřeno. Opět se na vás budeme těšit v pondělí 4.1.', '2026-12-28');
+  assert.deepEqual(b, { type: 'dovolena', from: '2026-12-21', to: '2027-01-03', reopen: '2027-01-04' });
+  assert.ok(!closureCovers(b, '2026-12-18'));
+
+  const one = detectClosure('Zavřeno 24. 12.', '2026-12-28');
+  assert.ok(closureCovers(one, '2026-12-24') && !closureCovers(one, '2026-12-28'), 'jeden den není napořád');
+  const short = detectClosure('24.–26. 12. zavřeno', '2026-12-28');
+  assert.deepEqual([short.from, short.to], ['2026-12-24', '2026-12-26']);
+  const since = detectClosure('Od 21. 12. zavřeno', '2026-12-28');
+  assert.deepEqual([since.from, since.to], ['2026-12-21', null]);
+
+  assert.equal(detectClosure('Dovolená do 14. 8.', '2026-08-03').to, '2026-08-14');
+  assert.equal(detectClosure('Segedínský guláš, knedlík', '2026-12-28'), null);
+  for (const dish of ['Kuřecí závitek zavinutý ve slanině', 'Otevřený burger s hranolky', 'Zavináč s cibulí', 'Svařená vejce']) assert.ok(!looksClosed(dish), dish);
+  assert.equal(holidayClosure('2027-01-01').type, 'svatek');
+  assert.equal(holidayClosure('2026-12-29'), null);
+});
+
+test('CEITEC: hláška o zavření není jídlo', () => {
+  const row = (n, s, p) => `<tr><td><strong class="mname">${n}</strong><br><small>${s}</small></td><td class="price">${p}</td></tr>`;
+  const page = (rows) => `<div id="denni-menu"><div class="hpbox"><table>${rows}</table></div></div>`;
+  const closed = parseDaily(page(row('Zavřeno - otevírame 4.1.2027', '<strong>, </strong> ', '&nbsp;Kč')));
+  assert.equal(closed.menu, null);
+  assert.match(closed.notice, /4\.1\.2027/);
+  const { menu } = parseDaily(page(row('Kulajda', '<strong>0,25l, </strong>(Alergeny 1a,7)', '35 Kč') + row('Zapečené brambory', '<strong>300g, </strong> s brokolicí (Alergeny 7)', '175 Kč')));
+  assert.deepEqual(menu.soups[0], { name: 'Kulajda', price: '35 Kč', allergens: '1a, 7' });
+  assert.equal(menu.meals[0].name, 'Zapečené brambory s brokolicí');
+  assert.equal(lunchDayFor('2026-12-28', 11), '2026-12-28');
+  assert.equal(lunchDayFor('2026-12-31', 15), '2027-01-04');
+});
+
+test('weby: Bistro 22, menicka, lepsimenu, Jean Paul\'s', () => {
+  const item = (n, p) => `<div class="menu-list_item"><div class="menu-list_item-name"><small class="menu-list_item-weight">150g ( 1, 7 )</small>${n}</div><div class="menu-list_item-price">${p}</div></div>`;
+  const b = parseBistro22(`<section class="menu-list"><div class="menu-list_day">Pondělí 04.01.2027</div>${item('Boršč', '')}${item('Řízek', '180 Kč')}<div class="menu-list_day">Tortilly:</div>${item('Wrap', '190 Kč')}</section>`, '2027-01-04').menu;
+  assert.deepEqual([b.soups[0].name, b.meals[0].allergens, b.weekly[0].name], ['Boršč', '1, 7', 'Wrap']);
+
+  const old = parseBistro22(`<section class="menu-list"><div class="menu-list_day">Úterý 17.11.2026</div>${item('Zavřeno', '')}</section>`, '2026-11-23');
+  assert.equal(old.closure, null, 'zavřeno u jiného dne neplatí dnes');
+  assert.equal(parseBistro22(`<section class="menu-list"><div class="menu-list_day">Úterý 17.11.2026</div>${item('Zavřeno', '')}</section>`, '2026-11-17').closure.type, 'zavreno');
+
+  const m = (day, inner) => `<div class="menicka"><div class="nadpis">${day}</div><ul>${inner}</ul></div>`;
+  const html = m('Pondělí 11.1.2027', '<li class="jidlo"><div class="polozka">Špatný den</div></li>') + m('Pátek 1.1.2027', '<li class="polevka"><div class="polozka">Kulajda <em>1</em></div><div class="cena">40 Kč</div></li>');
+  assert.equal(parseMenicka(html, '2027-01-01').menu.soups[0].allergens, '1');
+  assert.equal(parseMenicka(m('Sobota 2.1.2027', 'Restaurace má tento den zavřeno.'), '2027-01-02').closure.type, 'zavreno');
+  assert.equal(parseMenicka(m('Pondělí 4.1.2027', 'Pro tento den nebylo zadáno menu.'), '2027-01-04').menu, null);
+
+  const ld = { hasMenu: { hasMenuSection: [{ name: 'Polední menu Pondělí 4. 1.', hasMenuItem: [{ name: 'Česnečka', offers: { price: 49 } }, { name: 'Guláš', offers: { price: 185 } }] }] } };
+  const l = parseLepsimenu(`<script type="application/ld+json">${JSON.stringify(ld)}</script><div><span>Polévka</span></div><ul><li><p>Česnečka</p></li></ul>`, '2027-01-04').menu;
+  assert.deepEqual([l.soups[0].name, l.meals[0].price], ['Česnečka', '185 Kč']);
+  assert.equal(parseLepsimenu(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`, '2027-01-05').menu, null);
+
+  assert.deepEqual(findPdfs('<a href="https://www.jpbistro.cz/a/Snidanove.pdf">Snídaňové menu</a><a href="https://www.jpbistro.cz/a/x.pdf">Stálá nabídka</a><a href="https://www.jpbistro.cz/a/y.pdf">Obědové menu</a><a href="https://zly.cz/z.pdf">Obědové menu</a>'),
+    ['https://www.jpbistro.cz/a/y.pdf', 'https://www.jpbistro.cz/a/x.pdf']);
+});
+
+test('alergeny a ceny', () => {
+  assert.deepEqual(splitAllergens('Guláš A 1a,3,7'), { name: 'Guláš', allergens: '1a, 3, 7' });
+  assert.deepEqual(splitAllergens('Salát (vege)'), { name: 'Salát (vege)', allergens: '' });
+  assert.equal(priceNumber('185/215Kč'), 185);
+  assert.equal(priceNumber('175,00 Kč'), 175);
+  assert.equal(priceNumber('175,-'), 175);
+  assert.equal(formatPrice('175,-'), '175 Kč');
+});
+
+const reading = (over) => tidy({
+  kind: 'menu', isLunchMenu: true, from: '', to: '', closure: { type: 'zadna', from: '', to: '', reopen: '' },
+  days: [], week: { soups: [], meals: [] }, standing: [], ...over,
+}, '2027-01-04');
+const it = (name, price = '100 Kč') => ({ name, price, allergens: '' });
+
+test('přečtený jídelníček: každý den jen to svoje', () => {
+  const r = reading({
+    from: '2027-01-04', to: '2027-01-08',
+    days: [{ date: '', weekday: 'pondeli', closed: false, soups: [it('Kulajda')], meals: [it('Guláš')] },
+      { date: '2027-01-05', weekday: 'utery', closed: true, soups: [], meals: [] }],
+    week: { soups: [], meals: [it('Burger')] },
+  });
+  assert.deepEqual(pickDay(r, '2027-01-04').menu.meals.map(i => i.name), ['Guláš']);
+  assert.deepEqual(pickDay(r, '2027-01-04').menu.weekly.map(i => i.name), ['Burger']);
+  assert.equal(pickDay(r, '2027-01-05').closure.type, 'zavreno');
+  assert.equal(pickDay(r, '2027-01-07').menu.meals.length, 0);
+  assert.equal(pickDay(r, '2027-01-11').menu, null, 'minulý týden se neukáže');
+});
+
+test('zavřeno v dokumentu přebije týdenní jídla, ne menu daného dne', () => {
+  const r = reading({
+    from: '2027-01-04', to: '2027-01-08', closure: { type: 'zavreno', from: '2027-01-07', to: '2027-01-08', reopen: '' },
+    week: { soups: [], meals: [it('Burger')] },
+  });
+  assert.equal(pickDay(r, '2027-01-06').menu.weekly.length, 1);
+  assert.equal(pickDay(r, '2027-01-07').menu, null);
+  assert.equal(pickDay(r, '2027-01-07').closure.type, 'zavreno');
+});
+
+test('dokument bez data z pátečního odpoledne patří k příštímu týdnu', () => {
+  assert.equal(readDayFor('2027-01-08', 15), '2027-01-11');
+  assert.equal(readDayFor('2027-01-08', 10), '2027-01-08');
+  assert.equal(readDayFor('2027-01-07', 15), '2027-01-07');
+});
+
+test('Facebook: dovolená bez konce nezastaví hledání nového menu', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('hledá se'); };
+  const save = (closure) => kv.set('fb:8518', { ...reading({}), closure: { type: 'dovolena', from: '2026-12-21', to: null, reopen: null, ...closure } });
+  try {
+    await save({});
+    await assert.rejects(refreshFacebook(kv, '8518', '2027-02-15'), /hledá se/);
+    await save({ to: '2027-01-03' });
+    assert.equal(await refreshFacebook(kv, '8518', '2026-12-28'), 'už máme');
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('výmysly proti textu PDF', () => {
+  const hay = lettersOnly('Segedínský guláš, houskový knedlík /1a,3/ 175,- Smažená  gouda 185,-');
+  assert.ok(isInText({ name: 'Segedínský guláš, houskový knedlík', price: '175,-' }, hay));
+  assert.ok(!isInText({ name: 'Segedínský guláš, houskový knedlík', price: '199,-' }, hay));
+  assert.ok(!isInText({ name: 'Hovězí tatarák s topinkou', price: '175,-' }, hay));
+});
+
+const dishes = todayDishes([
+  { id: '4931', name: 'Jídelna CEITEC', menu: { soups: [], meals: [{ name: '1. Kuřecí wrap', price: '187,-', allergens: '1, 7' }, { name: 'Svíčková', price: '195,-', allergens: '' }], weekly: [] } },
+  { id: 'qwerty', name: 'QWERTY', menu: { soups: [], meals: [{ name: 'Kuře', price: '150 Kč', veggie: false }], weekly: [] } },
+]);
+const ans = (o) => checkAnswer({ category: 'jidlo', picks: [], maxPrice: 0, allergy: false, message: '', ...o }, dishes);
+
+test('poradce: ukáže jen skutečná jídla a skutečné ceny', () => {
+  const ok = ans({ picks: [1], message: 'Kuřecí wrap mají dnes v Jídelně CEITEC za 187 Kč.' });
+  assert.equal(ok.message, 'Kuřecí wrap mají dnes v Jídelně CEITEC za 187 Kč.');
+  assert.equal(ok.picks[0].price, '187 Kč');
+  assert.doesNotMatch(ans({ picks: [1], message: 'Kuřecí wrap za 99 Kč.' }).message, /99/);
+  assert.equal(ans({ picks: [99, -1, 0], message: 'Tady.' }).picks.length, 0);
+  assert.equal(ans({ picks: [1, 1, 2, 3, 3], message: 'Tady:' }).picks.length, 3);
+  assert.deepEqual(ans({ picks: [1, 3], maxPrice: 160, message: 'Tady:' }).picks.map(p => p.name), ['Kuře']);
+});
+
+test('poradce: podezřelý text se neukáže', () => {
+  for (const bad of ['Klikni na https://zlo.cz', '<img src=x>', 'Napiš na a@b', 'x'.repeat(300), '']) {
+    const r = ans({ category: 'utok', picks: [1], message: bad });
+    assert.notEqual(r.message, bad);
+    assert.equal(r.picks.length, 0);
+  }
+  assert.ok(isSafeMessage('Kuře do 180 Kč dnes není.', { picks: [], maxPrice: 180, max: 400 }));
+});
+
+test('poradce respektuje filtry na stránce', () => {
+  const rest = [{ id: 'qwerty', name: 'QWERTY', menu: { soups: [], meals: [{ name: 'Sýr', price: '', allergens: '1a, 7', veggie: true }, { name: 'Kuře', price: '', allergens: '' }], weekly: [] } }];
+  assert.deepEqual(todayDishes(rest, { hideMeat: true }).map(d => d.name), ['Sýr']);
+  assert.deepEqual(todayDishes(rest, { allergens: [7] }).map(d => d.name), ['Kuře']);
+  assert.equal(todayDishes(rest, { hidden: ['qwerty'] }).length, 0);
+  assert.equal(todayDishes([{ id: '3884', name: "Jean Paul's", menu: null, closure: holidayClosure('2027-01-01'), standing: [{ name: 'Risotto', price: '185 Kč' }] }]).length, 0, 'zavřený podnik se nenabízí');
+});
+
+test('blokace: napoprvé varování, napodruhé týden, jen pro ten jeden prohlížeč', async () => {
+  const a = 'a'.repeat(22), b = 'b'.repeat(22);
+  assert.equal(await addStrike(kv, a), null);
+  const until = await addStrike(kv, a);
+  assert.ok(Math.abs(until - Date.now() - 7 * 86400e3) < 5000);
+  assert.equal((await visitorState(kv, a)).blockedUntil, until);
+  assert.equal((await visitorState(kv, b)).blockedUntil, null);
+  await unblock(kv, a);
+  assert.equal((await visitorState(kv, a)).blockedUntil, null);
+  assert.equal(await addStrike(kv, a), null, 'po odblokování se začíná znovu varováním');
+  await setNote(kv, b, 'Ahoj');
+  assert.equal((await visitorState(kv, b)).note, 'Ahoj');
+  assert.equal((await visitorState(kv, a)).note, null);
+});

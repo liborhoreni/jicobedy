@@ -1,15 +1,7 @@
 {
   "crons": [
-    { "path": "/api/qwerty-refresh", "schedule": "50 4 * * 1" },
-    { "path": "/api/kancl-refresh", "schedule": "55 4 * * 1" },
-    { "path": "/api/qwerty-refresh", "schedule": "0 7 * * 1" },
-    { "path": "/api/kancl-refresh", "schedule": "5 7 * * 1" },
-    { "path": "/api/qwerty-refresh", "schedule": "30 8 * * 1" },
-    { "path": "/api/kancl-refresh", "schedule": "35 8 * * 1" },
-    { "path": "/api/qwerty-refresh", "schedule": "50 4 * * 2" },
-    { "path": "/api/kancl-refresh", "schedule": "55 4 * * 2" },
-    { "path": "/api/qwerty-refresh", "schedule": "30 8 * * 2" },
-    { "path": "/api/kancl-refresh", "schedule": "35 8 * * 2" },
+    { "path": "/api/facebook", "schedule": "50 4 * * 1" },
+    { "path": "/api/facebook", "schedule": "30 8 * * 1-4" },
     { "path": "/api/scrape", "schedule": "0 5 * * 1-5" },
     { "path": "/api/scrape", "schedule": "45 8 * * 1-5" }
   ]

@@ -108,27 +108,6 @@
   background: #fef2f2;
 }
 
-.novinkaBadge {
-  position: absolute;
-  top: -16px;
-  right: -6px;
-  background: linear-gradient(135deg, #7c3aed, #a855f7);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.45);
-  pointer-events: none;
-  animation: novinkaPulse 1.8s ease-in-out infinite;
-}
-
-@keyframes novinkaPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-}
-
 .allergenPanel {
   background: #ffffff;
   border-bottom: 1px solid #e7e5e4;
@@ -372,6 +351,59 @@
   font-style: italic;
 }
 
+.closedMessage a {
+  color: #b45309;
+}
+
+/* Zavřeno, dovolená, svátek */
+.closure {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 16px 26px 22px;
+}
+
+.closureArt {
+  width: 150px;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.closureTitle {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.closureText {
+  font-size: 17px;
+  color: #57534e;
+}
+
+/* Vzkaz z redakce */
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.noteBtn {
+  font: inherit;
+  font-size: 14px;
+  background: #ffffff;
+  border: 1px solid #d97706;
+  color: #92400e;
+  padding: 6px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 /* Loading */
 .loading {
   text-align: center;
@@ -539,14 +571,6 @@
   vertical-align: middle;
 }
 
-/* Spicy badge */
-.spicyBadge {
-  display: inline-block;
-  margin-left: 5px;
-  font-size: 16px;
-  vertical-align: middle;
-}
-
 /* Responsive */
 @media (max-width: 640px) {
   .headerInner {
@@ -628,6 +652,23 @@
   }
 
   .menuItemName {
+    font-size: 15px;
+  }
+
+  .closure {
+    padding: 12px 18px 18px;
+    gap: 16px;
+  }
+
+  .closureArt {
+    width: 112px;
+  }
+
+  .closureTitle {
+    font-size: 18px;
+  }
+
+  .closureText {
     font-size: 15px;
   }
 

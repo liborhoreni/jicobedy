@@ -1,18 +1,16 @@
-import { getRedis } from '../../lib/kv';
+import { getRedis } from '../../lib/kv.js';
 
 export default async function handler(req, res) {
-  const kv = getRedis();
-  if (!kv) {
-    // KV není nakonfigurované — radši přiznat chybu než servírovat stará/klamavá data
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(503).json({ error: 'Menu se nepodařilo načíst.' });
-  }
   try {
-    const data = await kv.get('menus');
-    // Vercel edge cache — šetří KV čtení a zrychluje načtení (jen pro úspěšnou odpověď)
+    const data = await getRedis().get('menus');
+    // Minutová mezipaměť Vercelu — šetří databázi a zrychluje načtení (jen pro úspěšnou odpověď)
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
-    res.json(data || { date: null, restaurants: [], scrapedAt: null });
+    if (!data) return res.json({ date: null, restaurants: [], scrapedAt: null });
+    // Stálou nabídku (desítky jídel) stránka neukazuje, zná ji jen poradce.
+    res.json({ ...data, restaurants: data.restaurants.map(({ standing, error, ...r }) => r) });
   } catch (err) {
+    // Radši přiznat chybu než servírovat stará nebo klamavá data
+    console.error('Menu nejde načíst:', err);
     res.setHeader('Cache-Control', 'no-store');
     res.status(503).json({ error: 'Menu se nepodařilo načíst.' });
   }

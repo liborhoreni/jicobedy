@@ -1,0 +1,205 @@
+.box {
+  background: #ffffff;
+  border: 1px solid #e7e5e4;
+  border-top: 4px solid #d97706;
+  padding: 20px 26px 16px;
+}
+
+.label {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: #1c1917;
+  margin-bottom: 10px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 17px;
+  color: #1c1917;
+  padding: 10px 14px;
+  border: 1px solid #d6d3d1;
+  background: #fafaf9;
+}
+
+.input::placeholder {
+  color: #78716c;
+}
+
+.input:focus-visible,
+.ask:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+
+.ask {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #b45309;
+  border: none;
+  padding: 10px 22px;
+  min-width: 140px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ask:hover:not(:disabled) {
+  background: #92400e;
+}
+
+.ask:disabled {
+  background: #d6d3d1;
+  color: #57534e;
+  cursor: default;
+}
+
+.answer {
+  margin-top: 16px;
+}
+
+.message {
+  font-size: 19px;
+  line-height: 1.45;
+  color: #1c1917;
+}
+
+.error {
+  font-size: 17px;
+  color: #b91c1c;
+}
+
+.warning {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 16px;
+}
+
+.picks {
+  list-style: none;
+  margin-top: 10px;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 1fr auto 96px;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid #f0eeec;
+  font-size: 17px;
+}
+
+.pickName {
+  font-weight: 600;
+}
+
+.pickPlace {
+  color: #57534e;
+}
+
+.pickPrice {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #78716c;
+}
+
+/* Stránka "utrum" */
+.blocked {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 56px 24px;
+  text-align: center;
+  font-size: 18px;
+  color: #44403c;
+}
+
+.blocked h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  color: #1c1917;
+  margin: 24px 0 14px;
+  text-wrap: balance;
+}
+
+.blocked p {
+  margin-bottom: 18px;
+}
+
+.blockedArt {
+  width: 200px;
+}
+
+.blockedNote {
+  padding: 14px 18px;
+  background: #fef3c7;
+  color: #1c1917;
+  font-weight: 600;
+}
+
+.blocked ul {
+  list-style: none;
+}
+
+.blocked li {
+  padding: 5px 0;
+}
+
+.blocked a {
+  color: #b45309;
+}
+
+@media (max-width: 640px) {
+  .box {
+    padding: 16px 18px 14px;
+  }
+
+  .label {
+    font-size: 20px;
+  }
+
+  .row {
+    flex-direction: column;
+  }
+
+  .message {
+    font-size: 17px;
+  }
+
+  .pick {
+    grid-template-columns: 1fr auto;
+    font-size: 16px;
+  }
+
+  .pickName {
+    grid-column: 1 / -1;
+  }
+
+  .blocked {
+    padding: 32px 20px;
+    font-size: 17px;
+  }
+
+  .blocked h1 {
+    font-size: 26px;
+  }
+}

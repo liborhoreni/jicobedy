@@ -2,7 +2,11 @@ import Head from "next/head";
 import { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
 import styles from "@/styles/Home.module.css";
-import { hasMenuData } from "@/lib/menu";
+import { hasMenuData, isSettled } from "@/lib/menu";
+import Advisor from "@/components/Advisor";
+import Blocked from "@/components/Blocked";
+import ClosureArt from "@/components/ClosureArt";
+import { readStored, writeStored } from "@/lib/stored";
 
 const RESTAURANT_COLORS = {
   '8518': '#e74c3c',
@@ -162,14 +166,22 @@ function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat }
         <button className={styles.hideBtn} onClick={() => onHide(r.id)} title="Skrýt restauraci">✕</button>
       </div>
 
-      {!hasMenu ? (
+      {!hasMenu && r.closure ? (
+        <div className={styles.closure}>
+          <div className={styles.closureArt}><ClosureArt type={r.closure.type} /></div>
+          <div>
+            <div className={styles.closureTitle}>{r.closure.title}</div>
+            <div className={styles.closureText}>{r.closure.text}</div>
+          </div>
+        </div>
+      ) : !hasMenu ? (
         <div className={styles.closedMessage}>
-          {r.notice
-            ? r.notice
-            : allFilteredOut
-              ? (hideMeat
-                  ? 'Žádné dnešní jídlo neodpovídá zvolenému filtru.'
-                  : 'Všechna dnešní jídla obsahují vyřazené alergeny.')
+          {allFilteredOut
+            ? (hideMeat
+                ? 'Žádné dnešní jídlo neodpovídá zvolenému filtru.'
+                : 'Všechna dnešní jídla obsahují vyřazené alergeny.')
+            : r.standingCount > 0
+              ? <>Dnes tu nemají denní menu, ale celý týden mají stálou polední nabídku ({r.standingCount} jídel). <a href={r.standingUrl} target="_blank" rel="noopener noreferrer">Otevřít nabídku v PDF</a></>
               : 'Restaurace zatím nezveřejnila menu. Jakmile jej zveřejní, zobrazí se zde.'}
         </div>
       ) : (
@@ -182,6 +194,13 @@ function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat }
       )}
     </div>
   );
+}
+
+// Nahoře podniky s menu, pak stálá nabídka, pak bez informací, zavřené nakonec.
+function cardOrder(r) {
+  if (hasMenuData(r) || r.hadMenu) return 0;
+  if (r.closure) return 3;
+  return r.standingCount > 0 ? 1 : 2;
 }
 
 const RANDOM_MESSAGES = [
@@ -202,6 +221,8 @@ export default function Home() {
   const [excluded, setExcluded] = useState([]);
   const [hideMeat, setHideMeat] = useState(false);
   const [showAllergenPanel, setShowAllergenPanel] = useState(false);
+  const [blockedUntil, setBlockedUntil] = useState(null);
+  const [note, setNote] = useState(null);
   const staleRetried = useRef(false);
   // Stránka je předgenerovaná při nasazení, datum proto až v prohlížeči — jinak by se
   // na okamžik ukázal den posledního nasazení.
@@ -220,6 +241,19 @@ export default function Home() {
       .then(r => { if (!r.ok) throw new Error('load failed'); return r.json(); })
       .then(setData)
       .catch(() => setLoadError(true));
+    // Blokace a vzkaz se týkají jen prohlížeče, který už poradce použil.
+    const until = Number(readStored('utrum'));
+    if (until > Date.now()) setBlockedUntil(until);
+    if (readStored('poradce')) {
+      fetch('/api/me')
+        .then(r => { if (!r.ok) throw new Error('me failed'); return r.json(); })
+        .then(me => {
+          setBlockedUntil(me.blockedUntil);
+          setNote(me.note);
+          writeStored('utrum', me.blockedUntil || '');
+        })
+        .catch(() => {});
+    }
     // Brno weather check
     fetch('https://api.open-meteo.com/v1/forecast?latitude=49.19&longitude=16.61&current=weather_code')
       .then(r => r.json())
@@ -248,8 +282,7 @@ export default function Home() {
   useEffect(() => {
     if (!data || !data.restaurants || isWeekend) return;
     const stale = isDataStale(data.date);
-    const allHaveMenu = data.restaurants.every(hasMenuData);
-    if (allHaveMenu && !stale) return;
+    if (data.restaurants.every(isSettled) && !stale) return;
 
     const refresh = async () => {
       try {
@@ -421,6 +454,18 @@ export default function Home() {
     });
   }
 
+  if (blockedUntil) {
+    return (
+      <>
+        <Head>
+          <title>JIC obědy: utrum</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+        </Head>
+        <Blocked until={blockedUntil} note={note} />
+      </>
+    );
+  }
+
   return (
     <>
       <Head>
@@ -428,7 +473,7 @@ export default function Home() {
         <meta name="description" content="Denní menu restaurací v okolí JIC Brno" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta property="og:title" content="Obědy v okolí JIC" />
-        <meta property="og:description" content="Denní menu restaurací v okolí JIC Brno — Kancl Bistro, Cookpoint, Bistro 22, QWERTY, Jean Paul's" />
+        <meta property="og:description" content="Denní menu restaurací v okolí JIC Brno — Kancl Bistro, Jídelna CEITEC, Bistro 22, QWERTY, Jean Paul's" />
         <meta property="og:image" content="https://jicobedy.cz/og-image.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
@@ -511,6 +556,12 @@ export default function Home() {
       )}
 
       <main className={styles.main}>
+        {note && (
+          <div className={styles.note} role="status">
+            <span>{note}</span>
+            <button className={styles.noteBtn} onClick={() => { setNote(null); fetch('/api/me', { method: 'POST' }).catch(() => {}); }}>Beru na vědomí</button>
+          </div>
+        )}
         {isWeekend ? (
           <div className={styles.weekendMessage}>
             Dnes je víkend — restaurace mají zavřeno.<br />
@@ -518,6 +569,13 @@ export default function Home() {
           </div>
         ) : (
           <>
+            {data?.restaurants?.length > 0 && (
+              <Advisor
+                filter={{ hidden, allergens: excluded, hideMeat }}
+                onBlocked={(until) => { writeStored('utrum', until); setBlockedUntil(until); window.scrollTo(0, 0); }}
+              />
+            )}
+
             {randomPick && (
               <div className={styles.randomResult}>
                 <div className={styles.randomMessage}>{randomPick.message}</div>
@@ -544,12 +602,7 @@ export default function Home() {
               <div className={styles.loading}>Načítám menu...</div>
             ) : (
               <>
-                {[...visibleRestaurants].sort((a, b) => {
-                  const aHas = hasMenuData(a);
-                  const bHas = hasMenuData(b);
-                  if (aHas === bHas) return 0;
-                  return aHas ? -1 : 1;
-                }).map(r => <RestaurantCard key={r.id} r={r} hadMenu={r.hadMenu} favorites={favorites} onToggleFav={toggleFav} onHide={toggleHide} hideMeat={hideMeat} />)}
+                {[...visibleRestaurants].sort((a, b) => cardOrder(a) - cardOrder(b)).map(r => <RestaurantCard key={r.id} r={r} hadMenu={r.hadMenu} favorites={favorites} onToggleFav={toggleFav} onHide={toggleHide} hideMeat={hideMeat} />)}
 
                 {hiddenRestaurants.length > 0 && (
                   <div className={styles.hiddenSection}>
