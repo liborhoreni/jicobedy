@@ -42,7 +42,7 @@ export default function Advisor({ open, filter, onBlocked }) {
   return (
     <section id="poradce" className={styles.box} hidden={!open} aria-label="Chci poradit">
       <form className={styles.form} onSubmit={ask}>
-        <label className={styles.label} htmlFor="chut">Na co máš chuť?</label>
+        <label className={styles.label} htmlFor="chut">Na co máš chuť<span style={{ marginLeft: '0.08em' }}>?</span></label>
         <div className={styles.row}>
           <input
             id="chut"

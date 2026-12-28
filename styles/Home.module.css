@@ -1,7 +1,6 @@
 /* Barvy a tvary podle jic.cz: fialová na pastelových plochách, ostré hrany. */
 .page {
   --ink: #640aba;
-  --serif: var(--font-serif), Georgia, serif;
   --width: 1100px;
   min-height: 100vh;
   background: #ffffff;
@@ -37,11 +36,10 @@
 }
 
 .title {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 50px;
   line-height: 1.1;
-  letter-spacing: -1.8px;
+  letter-spacing: -1.2px;
 }
 
 .jicLogo {
@@ -51,10 +49,10 @@
 }
 
 .date {
+  font-weight: 500;
   font-size: 40px;
-  font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -1.6px;
+  letter-spacing: -0.8px;
 }
 
 /* Lišta s tlačítky */
@@ -115,9 +113,9 @@
 }
 
 .allergenPanelTitle {
-  font-family: var(--serif);
+  font-weight: 700;
   font-size: 26px;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.4px;
 }
 
 .allergenClear {
@@ -213,10 +211,10 @@
 }
 
 .randomMeal {
-  font-family: var(--serif);
+  font-weight: 700;
   font-size: 32px;
   line-height: 1.2;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.6px;
   margin: 4px 0 6px;
 }
 
@@ -288,11 +286,10 @@
 }
 
 .restaurantName {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 36px;
   line-height: 1.1;
-  letter-spacing: -1.1px;
+  letter-spacing: -0.7px;
 }
 
 .restaurantName a {
@@ -475,9 +472,8 @@
   padding-top: 4px;
   padding-bottom: 44px;
   text-align: center;
-  font-family: var(--serif);
   font-size: 22px;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.2px;
 }
 
 /* Úvod jako na jic.cz */
@@ -509,13 +505,13 @@
   }
 
   .title {
-    font-size: 10vw;
-    letter-spacing: -0.04em;
+    font-size: 8.8vw;
+    letter-spacing: -0.025em;
   }
 
   .date {
-    font-size: 7.4vw;
-    letter-spacing: -0.04em;
+    font-size: 6.8vw;
+    letter-spacing: -0.025em;
   }
 
   .toolbarInner {
