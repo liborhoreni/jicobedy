@@ -90,9 +90,6 @@ export default function Redakce() {
           {collection.restaurants.map(r => (
             <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}</li>
           ))}
-          {collection.facebook?.results.map(f => (
-            <li key={f.name}><b>Facebook {f.name}</b> <span className={f.ok ? '' : s.bad}>{f.result}</span> ({when(collection.facebook.at)})</li>
-          ))}
         </ul>
       </section>
 

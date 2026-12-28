@@ -428,7 +428,7 @@ export default function Home() {
       for (const item of (r.menu.meals || [])) {
         allMeals.push({ meal: item, restaurant: r.name });
       }
-      if (r.id === 'qwerty') {
+      if (['qwerty', '8518'].includes(r.id)) {
         for (const item of (r.menu.weekly || [])) {
           allMeals.push({ meal: item, restaurant: r.name });
         }

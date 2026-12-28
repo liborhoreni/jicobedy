@@ -1,7 +1,5 @@
 {
   "crons": [
-    { "path": "/api/facebook", "schedule": "50 4 * * 1" },
-    { "path": "/api/facebook", "schedule": "30 8 * * 1-4" },
     { "path": "/api/scrape", "schedule": "0 5 * * 1-5" },
     { "path": "/api/scrape", "schedule": "45 8 * * 1-5" }
   ]

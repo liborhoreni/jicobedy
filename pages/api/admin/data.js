@@ -10,9 +10,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!isAdmin(req)) return res.status(401).json({ error: 'Přihlas se' });
   const kv = getRedis();
-  const [log, favorites, allergens, meat, weeks, spent, menus, facebook] = await Promise.all([
+  const [log, favorites, allergens, meat, weeks, spent, menus] = await Promise.all([
     readLog(kv), kv.hgetall('favorites'), kv.hgetall('filter:allergens'), kv.get('filter:meat'),
-    lastWeeks(kv), kv.get(`rady:utrata:${todayId()}`), kv.get('menus'), kv.get('fb:stav'),
+    lastWeeks(kv), kv.get(`rady:utrata:${todayId()}`), kv.get('menus'),
   ]);
   const ids = [...new Set(log.map(r => r.host))].slice(0, 100);
   const hosts = Object.fromEntries(await Promise.all(ids.map(async id => [id, await visitorState(kv, id)])));
@@ -30,7 +30,6 @@ export default async function handler(req, res) {
       restaurants: (menus?.restaurants || []).map(r => ({
         name: r.name, ok: isSettled(r), error: r.error || null, closure: r.closure?.title || null,
       })),
-      facebook,
     },
   });
 }

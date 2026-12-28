@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 process.env.KV_LOCAL_FILE = path.join(os.tmpdir(), `jicobedy-test-${process.pid}.json`);
@@ -13,7 +14,7 @@ const { parseMenicka } = await import('../lib/sources/menicka.js');
 const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
 const { findPdfs } = await import('../lib/sources/jeanpauls.js');
 const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
-const { refreshFacebook } = await import('../lib/sources/facebook.js');
+const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
 const { localStore: kv } = await import('../lib/kv-local.js');
@@ -135,15 +136,46 @@ test('dokument bez data z pátečního odpoledne patří k příštímu týdnu',
   assert.equal(readDayFor('2027-01-07', 15), '2027-01-07');
 });
 
-test('Facebook: dovolená bez konce nezastaví hledání nového menu', async () => {
+test('Facebook: příspěvky z okénka a výpadek', async () => {
+  const post = (text, time, photo = null) => `{"message":${JSON.stringify(text)},"createdTime":${time},"attachmentType":"none","photoURL":${JSON.stringify(photo)?.replaceAll('/', '\\/')},"x":1}`;
+  const posts = parsePosts(`"posts":[${post(null, 10, 'https://a.cz/f.jpg')},${post('MENU 4.–8. 1.\n„Guláš" – 180 Kč', 20)}]`);
+  assert.deepEqual(posts.map(p => p.time), [20, 10]);
+  assert.match(posts[0].text, /\n„Guláš" – 180 Kč/);
+  assert.equal(posts[1].photo, 'https://a.cz/f.jpg');
+
+  const page = { id: 'test', name: 'Test', page: 'https://www.facebook.com/x/' };
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('hledá se'); };
-  const save = (closure) => kv.set('fb:8518', { ...reading({}), closure: { type: 'dovolena', from: '2026-12-21', to: null, reopen: null, ...closure } });
+  globalThis.fetch = async () => { throw new Error('výpadek'); };
   try {
-    await save({});
-    await assert.rejects(refreshFacebook(kv, '8518', '2027-02-15'), /hledá se/);
-    await save({ to: '2027-01-03' });
-    assert.equal(await refreshFacebook(kv, '8518', '2026-12-28'), 'už máme');
+    await assert.rejects(fromFacebook(kv, page, '2027-01-05'), /výpadek/);
+    await kv.set('fb:test', reading({ from: '2027-01-04', to: '2027-01-08', week: { soups: [], meals: [it('Burger')] } }));
+    assert.equal((await fromFacebook(kv, page, '2027-01-05')).menu.weekly[0].name, 'Burger');
+    await assert.rejects(fromFacebook(kv, page, '2027-01-12'), /výpadek/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('Facebook: staré zavření bez konce a menu na fotce', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const page = { id: 'test2', name: 'Test', page: 'https://www.facebook.com/x/' };
+  const jpg = Buffer.from('\xff\xd8\xfffotka', 'latin1');
+  const closedText = 'Od 1. 2. máme zavřeno', menuText = 'MENU 8.–12. 2. 100 Kč 110 Kč 120 Kč', photoText = 'Menu na fotce, v pátek zavřeno';
+  const save = (content, note, r) => kv.set(`cteni:1:${createHash('sha256').update(content).update(note).digest('hex').slice(0, 32)}`, r);
+  await save(closedText, '', reading({ closure: { type: 'zavreno', from: '2027-02-01', to: null, reopen: null } }));
+  await save(menuText, '', reading({ kind: 'menu', from: '2027-02-08', to: '2027-02-12', week: { soups: [], meals: [it('Burger')] } }));
+  await save(photoText, '', reading({ closure: { type: 'zavreno', from: '2027-02-19', to: '2027-02-19', reopen: null } }));
+  await save(jpg, photoText, reading({ kind: 'menu', from: '2027-02-15', to: '2027-02-19', week: { soups: [], meals: [it('Guláš')] } }));
+
+  let posts = [];
+  const post = (message, age, photoURL = null) => `"message":${JSON.stringify(message)},"createdTime":${now - age},"attachmentType":"x","photoURL":${JSON.stringify(photoURL)}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => new Response(String(url).includes('plugins') ? posts.join() : jpg);
+  try {
+    posts = [post(closedText, 20)];
+    assert.ok((await fromFacebook(kv, page, '2027-02-16')).closure);
+    posts = [post(menuText, 10), post(closedText, 20)];
+    assert.deepEqual(await fromFacebook(kv, page, '2027-02-16'), { menu: null, closure: null });
+    posts = [post(photoText, 5, 'https://a.cz/f.jpg'), ...posts];
+    assert.equal((await fromFacebook(kv, page, '2027-02-16')).menu.weekly[0].name, 'Guláš');
   } finally { globalThis.fetch = realFetch; }
 });
 
