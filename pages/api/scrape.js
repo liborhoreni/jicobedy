@@ -17,6 +17,17 @@ function withDeadline(promise, ms) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+// Vercel umí tentýž rozvrh výjimečně spustit dvakrát; druhý běh už stejný e-mail neposílá.
+// Když nejede databáze, e-mail odejde i tak, právě o tom má dát vědět.
+async function claimAlert(day) {
+  try {
+    const kv = getRedis();
+    return !kv || await kv.set(`hlidac:${day}`, '1', { nx: true, ex: 3600 }) === 'OK';
+  } catch {
+    return true;
+  }
+}
+
 // Plný sběr menu — spouští ho Vercel podle rozvrhu ve vercel.json.
 export default async function handler(req, res) {
   if (!isCron(req)) return res.status(401).json({ error: 'Unauthorized' });
@@ -38,9 +49,10 @@ export default async function handler(req, res) {
   if (isAlertTime(day)) {
     const alert = result ? buildAlert(result.data.restaurants, day) : crashAlert(error);
     try {
-      if (alert) await sendAlert(alert, `hlidac-${day}`);
+      if (alert && await claimAlert(day)) await sendAlert(alert);
     } catch (e) {
       alertFailed = true;
+      await getRedis()?.del(`hlidac:${day}`).catch(() => {}); // neodeslaný e-mail smí další běh zkusit znovu
       console.error('Upozornění se neodeslalo:', e.message);
     }
   }

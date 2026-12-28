@@ -171,7 +171,9 @@ function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat }
           <div className={styles.closureArt}><ClosureArt type={r.closure.type} /></div>
           <div>
             <div className={styles.closureTitle}>{r.closure.title}</div>
-            <div className={styles.closureText}>{r.closure.text}</div>
+            {/* undefined = data uložená starší verzí webu, ta důvod neznala */}
+            {r.closure.reason !== undefined && <div className={styles.closureReason}>{r.closure.reason ? <>Důvod: <b>{r.closure.reason}</b></> : 'Důvod restaurace neuvedla.'}</div>}
+            {r.closure.text && <div className={styles.closureText}>{r.closure.text}</div>}
           </div>
         </div>
       ) : !hasMenu ? (

@@ -375,6 +375,12 @@
   color: #1c1917;
 }
 
+.closureReason {
+  margin: 2px 0;
+  font-size: 17px;
+  color: #1c1917;
+}
+
 .closureText {
   font-size: 17px;
   color: #57534e;
@@ -668,6 +674,7 @@
     font-size: 18px;
   }
 
+  .closureReason,
   .closureText {
     font-size: 15px;
   }

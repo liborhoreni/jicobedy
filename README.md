@@ -5,11 +5,11 @@ Dnešní polední nabídka restaurací kolem JIC na jicobedy.cz, s poradcem „C
 ## Jak to funguje
 
 1. **Sběr** (`lib/collect.js`, zdroje v `lib/sources/`): weby restaurací, jejich PDF, menicka.cz (Kancl), vkládací okénko Facebooku (QWERTY, bez klíče a zdarma) a lepsimenu.cz jako záloha. PDF a fotky čte `lib/reader.js` přes AI, každý dokument jen jednou.
-2. **Stránka** (`pages/index.js`): menu, filtry, srdíčka, náhodné jídlo. Kdo nevaří, má u sebe obrázek a datum, kdy zase otevře.
+2. **Stránka** (`pages/index.js`): menu, filtry, srdíčka, náhodné jídlo. Kdo nevaří, má u sebe obrázek, důvod a datum, kdy zase otevře.
 3. **Poradce** (`lib/advisor.js`): AI vidí jen veřejné menu a vrací čísla jídel. Názvy a ceny dosazuje kód, větu kontroluje `checkAnswer`.
 4. **Blokace** (`lib/visitor.js`): podle cookie, vždy jen jeden prohlížeč, nikdy IP adresa.
 5. **Redakce** (`/redakce`): dotazy, vzkazy, odblokování, statistiky, stav sběru. Heslo `ADMIN_PASSWORD`, při vývoji `jic`.
-6. **Hlídač** (`lib/alert.js`): v pondělí při druhém sběru (9–10 h, v létě 10–11 h) pošle přes Resend e-mail, když některý podnik nemá menu nebo sběr spadl.
+6. **Hlídač** (`lib/alert.js`): v pondělí při druhém sběru (9–10 h, v létě 10–11 h) pošle přes Mailgun e-mail, když některému podniku chybí menu nebo sběr spadl. Zavřené podniky nehlásí.
 
 ## Vývoj
 

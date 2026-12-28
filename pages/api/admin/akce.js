@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   const { host, action, note } = req.body || {};
   if (action === 'zkusebni-email') {
     try {
-      await sendAlert({ subject: 'JIC obědy: zkušební e-mail', lines: ['Upozornění na chybějící menu funguje.'] }, `zkouska-${Date.now()}`);
+      await sendAlert({ subject: 'JIC obědy: zkušební e-mail', lines: ['Upozornění na chybějící menu funguje.'] });
       return res.json({ ok: true });
     } catch (e) {
       return res.status(502).json({ error: e.message });

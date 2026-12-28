@@ -36,9 +36,20 @@ test('zavřeno a dovolená z textů na webu', () => {
   assert.ok(closureCovers(cp, '2026-12-29'));
   assert.ok(!closureCovers(cp, '2027-01-04'));
   assert.equal(describeClosure(cp).text, 'Znovu vaří 4. 1.');
+  assert.equal(describeClosure(cp).reason, null, 'neuvedený důvod se nedomýšlí');
+  const why = (s) => describeClosure(detectClosure(s, '2026-08-03')).reason;
+  assert.equal(why('Z důvodu rekonstrukce máme zavřeno do 14. 8.'), 'rekonstrukce');
+  assert.equal(why('Celozávodní dovolená do 14. 8.'), 'dovolená');
+  assert.equal(why('Dnes zavřeno, soukromá akce'), 'soukromá akce');
+  assert.equal(why('Z technických důvodů zavřeno'), 'technické důvody');
+  assert.equal(why('Z provozních důvodů zavřeno'), 'provozní důvody');
+  assert.equal(why('Z důvodu státních svátků zavřeno do 6. 8.'), 'svátky', 'svátky nejsou dovolená');
+  assert.equal(why('Zavřeno. Najdete nás na ulici Technická u nemocnice'), null);
+  assert.equal(why(`Vánoční kapr ${'x '.repeat(60)} Dnes zavřeno`), null, 'jídlo není důvod');
+  assert.equal(holidayClosure('2027-01-01').reason, 'státní svátek (Nový rok)');
 
   const b = detectClosure('že od 21. 12. do 3. 1. bude z důvodu vánočních svátků zavřeno. Opět se na vás budeme těšit v pondělí 4.1.', '2026-12-28');
-  assert.deepEqual(b, { type: 'dovolena', from: '2026-12-21', to: '2027-01-03', reopen: '2027-01-04' });
+  assert.deepEqual(b, { type: 'dovolena', reason: 'vanoce', from: '2026-12-21', to: '2027-01-03', reopen: '2027-01-04' });
   assert.ok(!closureCovers(b, '2026-12-18'));
 
   const one = detectClosure('Zavřeno 24. 12.', '2026-12-28');
@@ -117,6 +128,7 @@ test('přečtený jídelníček: každý den jen to svoje', () => {
   assert.deepEqual(pickDay(r, '2027-01-04').menu.meals.map(i => i.name), ['Guláš']);
   assert.deepEqual(pickDay(r, '2027-01-04').menu.weekly.map(i => i.name), ['Burger']);
   assert.equal(pickDay(r, '2027-01-05').closure.type, 'zavreno');
+  assert.equal(pickDay({ ...r, closure: { type: 'zavreno', reason: 'sanitarni', from: null, to: null, reopen: null } }, '2027-01-05').closure.reason, 'sanitarni');
   assert.equal(pickDay(r, '2027-01-07').menu.meals.length, 0);
   assert.equal(pickDay(r, '2027-01-11').menu, null, 'minulý týden se neukáže');
 });
@@ -160,7 +172,7 @@ test('Facebook: staré zavření bez konce a menu na fotce', async () => {
   const page = { id: 'test2', name: 'Test', page: 'https://www.facebook.com/x/' };
   const jpg = Buffer.from('\xff\xd8\xfffotka', 'latin1');
   const closedText = 'Od 1. 2. máme zavřeno', menuText = 'MENU 8.–12. 2. 100 Kč 110 Kč 120 Kč', photoText = 'Menu na fotce, v pátek zavřeno';
-  const save = (content, note, r) => kv.set(`cteni:1:${createHash('sha256').update(content).update(note).digest('hex').slice(0, 32)}`, r);
+  const save = (content, note, r) => kv.set(`cteni:2:${createHash('sha256').update(content).update(note).digest('hex').slice(0, 32)}`, r);
   await save(closedText, '', reading({ closure: { type: 'zavreno', from: '2027-02-01', to: null, reopen: null } }));
   await save(menuText, '', reading({ kind: 'menu', from: '2027-02-08', to: '2027-02-12', week: { soups: [], meals: [it('Burger')] } }));
   await save(photoText, '', reading({ closure: { type: 'zavreno', from: '2027-02-19', to: '2027-02-19', reopen: null } }));
@@ -245,12 +257,12 @@ test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async
   assert.equal(buildAlert([full], '2027-01-04'), null);
   const alert = buildAlert([
     full,
-    { name: 'B', menu: null, closure: { title: 'Mají dovolenou', text: 'Znovu vaří 11. 1.' }, sourceUrl: 'https://b.cz' },
+    { name: 'B', menu: null, closure: { title: 'Dnes zavřeno', reason: 'dovolená' }, sourceUrl: 'https://b.cz' },
     { name: 'C', menu: null, error: 'c.cz <b> 500', sourceUrl: 'https://c.cz' },
     { name: 'D', menu: null, standingCount: 3, sourceUrl: 'https://d.cz' },
     { name: 'E', menu: null, sourceUrl: 'https://e.cz' },
   ], '2027-01-04');
-  assert.equal(alert.subject, 'JIC obědy: bez menu B, C, D, E');
+  assert.equal(alert.subject, 'JIC obědy: bez menu C, D, E', 'zavřený podnik se nehlásí');
   assert.match(alert.lines.at(-1), /načte sám/);
   const onlyStanding = buildAlert([full, { name: 'D', menu: null, standingCount: 3, sourceUrl: 'https://d.cz' }], '2027-01-04');
   assert.match(onlyStanding.lines.at(-1), /znovu zkoušet nebude/);
@@ -259,18 +271,18 @@ test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async
   let sent;
   globalThis.fetch = async (url, o) => { sent = { url, ...o }; return new Response('{}', { status: 200 }); };
   try {
-    await assert.rejects(sendAlert(alert, 'x'), /není nastavený/);
-    Object.assign(process.env, { RESEND_API_KEY: 'zkouska', ALERT_EMAIL: 'a@b.cz' });
-    await sendAlert(alert, 'hlidac-2027-01-04');
-    const body = JSON.parse(sent.body);
-    assert.deepEqual(body.to, ['a@b.cz']);
-    assert.match(body.text, /B: Mají dovolenou\. Znovu vaří 11\. 1\./);
+    await assert.rejects(sendAlert(alert), /není nastavený/);
+    Object.assign(process.env, { MAILGUN_API_KEY: 'zkouska', ALERT_EMAIL: 'a@b.cz' });
+    await sendAlert(alert);
+    const body = Object.fromEntries(sent.body);
+    assert.equal(body.to, 'a@b.cz');
+    assert.doesNotMatch(body.text, /B:/);
     assert.match(body.html, /c\.cz &lt;b&gt; 500/);
     globalThis.fetch = async () => new Response('{}', { status: 403 });
-    await assert.rejects(sendAlert(alert, 'x'), /403/);
+    await assert.rejects(sendAlert(alert), /403/);
   } finally {
     globalThis.fetch = realFetch;
-    delete process.env.RESEND_API_KEY;
+    delete process.env.MAILGUN_API_KEY;
     delete process.env.ALERT_EMAIL;
   }
 });

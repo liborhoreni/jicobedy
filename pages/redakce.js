@@ -63,7 +63,7 @@ function MailTest() {
   };
   return (
     <div className={s.host}>
-      <span>Když v pondělí dopoledne někde chybí menu, přijde e-mail.</span>
+      <span>Když v pondělí dopoledne někde chybí menu a nemají zavřeno, přijde e-mail.</span>
       <button onClick={send}>Poslat zkušební e-mail</button>
       {msg && <span role="status">{msg}</span>}
     </div>
