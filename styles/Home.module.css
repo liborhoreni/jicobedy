@@ -472,22 +472,12 @@
 }
 
 .footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  padding-top: 28px;
-  padding-bottom: 64px;
+  padding-top: 4px;
+  padding-bottom: 44px;
+  text-align: center;
   font-family: var(--serif);
-  font-size: 46px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -1.6px;
-}
-
-.footer svg {
-  height: 58px;
-  fill: currentColor;
+  font-size: 22px;
+  letter-spacing: -0.4px;
 }
 
 /* Úvod jako na jic.cz */

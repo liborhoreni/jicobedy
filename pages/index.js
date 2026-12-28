@@ -672,9 +672,7 @@ export default function Home() {
       </main>
 
       <footer className={styles.footer}>
-        <svg viewBox="0 0 20 60" aria-hidden="true"><path d="M2 0h3v16h3.500V0h3v16H15V0h3v20q0 5-6 6v31a2 2 0 0 1-4 0V26q-6-1-6-6z" /></svg>
         <p>Dobrou chuť</p>
-        <svg viewBox="0 0 20 60" aria-hidden="true"><path d="M6 0q10 8 8 33h-4v24a2 2 0 0 1-4 0z" /></svg>
       </footer>
       </div>
     </>
