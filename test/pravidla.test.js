@@ -191,6 +191,37 @@ test('Facebook: staré zavření bez konce a menu na fotce', async () => {
     assert.deepEqual(await fromFacebook(kv, page, '2027-02-16'), { menu: null, closure: null });
     posts = [post(photoText, 5, 'https://a.cz/f.jpg'), ...posts];
     assert.equal((await fromFacebook(kv, page, '2027-02-16')).menu.weekly[0].name, 'Guláš');
+
+    // Text s cenami bez alergenů: přednost má fotka s alergeny, u příspěvku i v jiném ze stejného týdne.
+    const week = (name, allergens) => reading({ kind: 'menu', from: '2027-02-22', to: '2027-02-26', week: { soups: [], meals: [{ ...it(name), allergens }] } });
+    const priced = 'MENU 22.–26. 2. 100 Kč 110 Kč 120 Kč';
+    await save(priced, '', week('Z textu', ''));
+    await save(jpg, priced, week('Z fotky', '1, 3'));
+    await save(jpg, '', week('Z jiné fotky', '7'));
+    const found = async () => (await fromFacebook(kv, page, '2027-02-23')).menu.weekly[0].name;
+    posts = [post(priced, 5, 'https://a.cz/f.jpg')];
+    assert.equal(await found(), 'Z fotky');
+    posts = [post(priced, 5), post('', 3600, 'https://a.cz/g.jpg')];
+    assert.equal(await found(), 'Z jiné fotky');
+    posts = [post(priced, 5), post('', 8 * 24 * 3600, 'https://a.cz/g.jpg')];
+    assert.equal(await found(), 'Z textu');
+
+    // Text s menu na jiný týden: jeho fotka se už nečte.
+    const nextWeek = 'MENU 1.–5. 3. 100 Kč 110 Kč 120 Kč';
+    await save(nextWeek, '', reading({ kind: 'menu', from: '2027-03-01', to: '2027-03-05', week: { soups: [], meals: [it('Příští')] } }));
+    const fetchPosts = globalThis.fetch;
+    let photoReads = 0;
+    globalThis.fetch = async (url) => { if (String(url).includes('.jpg')) photoReads++; return fetchPosts(url); };
+    posts = [post(nextWeek, 5, 'https://a.cz/f.jpg'), post(priced, 3600)];
+    assert.equal(await found(), 'Z textu');
+    assert.equal(photoReads, 0);
+
+    // Fotka jednou nejde stáhnout: menu s alergeny z minulého čtení zůstane.
+    posts = [post(priced, 5, 'https://a.cz/f.jpg')];
+    assert.equal(await found(), 'Z fotky');
+    globalThis.fetch = async (url) => { if (String(url).includes('.jpg')) throw new Error('výpadek fotky'); return fetchPosts(url); };
+    assert.equal(await found(), 'Z fotky');
+    assert.equal((await kv.get('fb:test2')).week.meals[0].name, 'Z fotky');
   } finally { globalThis.fetch = realFetch; }
 });
 
@@ -337,6 +368,8 @@ test('QWERTY z vlastního webu a přednost zdroje s alergeny', async () => {
   const down = async () => { throw new Error('výpadek'); };
   assert.equal(await firstOf('x', [async () => without, async () => withA]), withA);
   assert.equal(await firstOf('x', [async () => without, down]), without);
+  const big = { menu: { meals: Array.from({ length: 8 }, (_, i) => ({ name: `Jídlo ${i}`, allergens: '' })) }, closure: null };
+  assert.equal(await firstOf('x', [async () => big, async () => withA]), big, 'jedno jídlo nenahradí celé menu');
   assert.equal(await firstOf('x', [async () => without, async () => menu('3 ks')]), without, 'počet kusů nejsou alergeny');
 
   const later = { meals: [{ name: 'Guláš', allergens: '' }, { name: 'Řízek', allergens: '' }] };
