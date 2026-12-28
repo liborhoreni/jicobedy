@@ -173,7 +173,7 @@ function RestaurantCard({ r, hadMenu, favorites, onToggleFav, onHide, hideMeat, 
     <div className={styles.restaurant} style={{ '--tone': TONES[r.id] || '#e1dce6' }}>
       <div className={styles.restaurantHeader}>
         <h2 className={styles.restaurantName}>
-          {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" title="Otevřít web podniku">{r.name}</a> : r.name}
+          {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer">{r.name}</a> : r.name}
         </h2>
         <button className={styles.hideBtn} onClick={() => onHide(r.id)} title="Skrýt restauraci">✕</button>
       </div>
@@ -672,7 +672,9 @@ export default function Home() {
       </main>
 
       <footer className={styles.footer}>
-        <p>Data z <a href="https://www.menicka.cz" target="_blank" rel="noopener noreferrer">menicka.cz</a> a webů restaurací</p>
+        <svg viewBox="0 0 20 60" aria-hidden="true"><path d="M2 0h3v16h3.500V0h3v16H15V0h3v20q0 5-6 6v31a2 2 0 0 1-4 0V26q-6-1-6-6z" /></svg>
+        <p>Dobrou chuť</p>
+        <svg viewBox="0 0 20 60" aria-hidden="true"><path d="M6 0q10 8 8 33h-4v24a2 2 0 0 1-4 0z" /></svg>
       </footer>
       </div>
     </>
