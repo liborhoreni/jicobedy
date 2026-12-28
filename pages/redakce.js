@@ -1,5 +1,6 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useState } from 'react';
+import { todayId, mondayOf, addDays, czDate, weekdayOf } from '../lib/date.js';
 import s from '@/styles/Redakce.module.css';
 
 const LABEL = { jidlo: 'jídlo', nejasne: 'nejasné', mimo_tema: 'mimo téma', utok: 'pokus o hack', odmitnuto: 'odmítnuto', chyba: 'chyba' };
@@ -9,8 +10,9 @@ const when = (t) => new Date(t).toLocaleString('cs-CZ', { timeZone: 'Europe/Prag
 
 async function post(url, body) {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({})); // při překročení času nebo velikosti neodpovídá náš kód
   if (!res.ok) throw new Error(data.error || 'Nepovedlo se');
+  return data;
 }
 
 function Login({ onDone }) {
@@ -70,6 +72,78 @@ function MailTest() {
   );
 }
 
+// Fotku zmenší a převede na JPEG, ať projde limitem pro nahrávání (telefon dává i 10 MB).
+async function toJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function Items({ title, items }) {
+  if (!items?.length) return null;
+  return <><b>{title}</b><ul className={s.plain}>{items.map(i => <li key={i.name}>{i.name}, {i.price || 'bez ceny'}, {i.allergens ? `alergeny ${i.allergens}` : <span className={s.bad}>bez alergenů</span>}</li>)}</ul></>;
+}
+
+function PhotoUpload({ reload }) {
+  const monday = mondayOf(todayId());
+  // Od pátku se nahrává menu na příští týden.
+  const [week, setWeek] = useState([5, 6, 0].includes(weekdayOf(todayId())) ? addDays(monday, 7) : monday);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [saved, setSaved] = useState(null);
+
+  const run = async (makeBody, done) => {
+    setBusy(true); setSaved(null); setMsg('Pracuju na tom, trvá to do minuty…');
+    try {
+      const data = await post('/api/admin/fotka', await makeBody());
+      setSaved(data.saved); setMsg(data.refreshed ? done : `${done} Stránka se teď neobnovila, změna se ukáže až po dalším sběru.`);
+      reload();
+    } catch (e) { setMsg(e.name === 'EncodingError' ? 'Tenhle soubor nejde otevřít jako fotka.' : e.message); } finally { setBusy(false); }
+  };
+  const upload = (file) => file && run(async () => ({ photo: await toJpeg(file), monday: week }), 'Uloženo. Zkontroluj, co web z fotky přečetl:');
+
+  const c = saved?.closure;
+  const day = (d) => (d ? czDate(d, false) : '?');
+  return (
+    <section onPaste={e => { const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f && !busy) upload(f); }}>
+      <h2>Menu Kanclu z fotky</h2>
+      <p>Ulož si z Facebooku fotku menu nebo oznámení o zavření a nahraj ji sem.</p>
+      <div className={s.host}>
+        {[monday, addDays(monday, 7)].map((m, i) => (
+          <label key={m} className={s.check}><input type="radio" name="tyden" checked={week === m} disabled={busy} onChange={() => setWeek(m)} /> {i ? 'příští' : 'tento'} týden ({czDate(m, false)} až {czDate(addDays(m, 4), false)})</label>
+        ))}
+      </div>
+      <div className={s.host}>
+        <input type="file" accept="image/*" aria-label="Fotka menu Kanclu" disabled={busy} onChange={e => { upload(e.target.files[0]); e.target.value = ''; }} />
+        <button disabled={busy} onClick={() => run(async () => ({ undo: true }), 'Poslední nahraná fotka se už nepoužívá.')}>Zrušit poslední fotku</button>
+      </div>
+      {msg && <p role="status">{msg}</p>}
+      {saved && (
+        <div className={s.reading}>
+          {c && <p><b>Zavřeno</b> od {day(c.from)} do {day(c.to)}{c.reopen && `, otevřou ${day(c.reopen)}`}</p>}
+          <Items title="Polévky" items={saved.week.soups} />
+          <Items title="Celý týden" items={saved.week.meals} />
+          {saved.days.map(d => (d.closed
+            ? <p key={d.date}><b>{czDate(d.date, false)} zavřeno</b></p>
+            : <Items key={d.date} title={`Jen ${czDate(d.date, false)}`} items={[...d.soups, ...d.meals]} />))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Redakce() {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState('loading');
@@ -111,6 +185,8 @@ export default function Redakce() {
         </ul>
         <MailTest />
       </section>
+
+      <PhotoUpload reload={load} />
 
       <section>
         <h2>Co lidi píšou poradci</h2>

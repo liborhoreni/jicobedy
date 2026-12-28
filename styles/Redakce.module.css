@@ -17,6 +17,12 @@
 .host { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .host input { flex: 1 1 240px; padding: 6px 10px; border: 1px solid #d6d3d1; }
 .host button, .login button { padding: 6px 14px; background: #fff; border: 1px solid #a8a29e; cursor: pointer; }
+.host input[type="radio"] { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+.host input[type="file"] { border: none; padding: 6px 0; }
+.host .check { margin: 0 12px 0 0; }
+.reading { margin-top: 10px; }
+.reading b { display: block; margin-top: 12px; }
+.reading li { padding: 5px 0; border-bottom: 1px solid #e7e5e4; }
 .columns { display: grid; grid-template-columns: 1fr 1.6fr; gap: 40px; }
 .counts { list-style: none; }
 .counts li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid #e7e5e4; }

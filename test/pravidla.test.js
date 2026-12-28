@@ -6,7 +6,7 @@ import path from 'node:path';
 
 process.env.KV_LOCAL_FILE = path.join(os.tmpdir(), `jicobedy-test-${process.pid}.json`);
 const { detectClosure, closureCovers, describeClosure, holidayClosure, looksClosed } = await import('../lib/closure.js');
-const { nearestDay, holidayName, nextWorkday, mondayOf, isDayId } = await import('../lib/date.js');
+const { todayId, czDate, nearestDay, holidayName, nextWorkday, mondayOf, isDayId } = await import('../lib/date.js');
 const { splitAllergens, priceNumber, formatPrice } = await import('../lib/text.js');
 const { parseDaily, lunchDayFor } = await import('../lib/sources/cookpoint.js');
 const { parseBistro22 } = await import('../lib/sources/bistro22.js');
@@ -15,9 +15,10 @@ const { parseLepsimenu } = await import('../lib/sources/lepsimenu.js');
 const { findPdfs, noticeOnPage, fromJeanPauls } = await import('../lib/sources/jeanpauls.js');
 const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../lib/reader.js');
 const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
+const { saveUpload, dropUpload, fromUpload } = await import('../lib/upload.js');
 const { toPosts } = await import('../lib/sources/apify.js');
 const { parsePage, fromQwertyWeb } = await import('../lib/sources/qwerty.js');
-const { firstOf, orElse, keepAllergens } = await import('../lib/collect.js');
+const { firstOf, orElse, keepAllergens, forgetToday } = await import('../lib/collect.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
 const { isAlertTime, buildAlert, sendAlert } = await import('../lib/alert.js');
@@ -311,6 +312,46 @@ test('Apify: platí se, jen když je potřeba, a nejvýš jednou za hodinu', asy
     await assert.rejects(fromFacebook(kv, { ...page, id: 'odmitnuty' }, '2026-12-28'), /limit/);
     assert.equal(await tries('odmitnuty'), 0);
   } finally { globalThis.fetch = realFetch; delete process.env.APIFY_TOKEN; }
+});
+
+test('fotka nahraná v redakci platí jen ve svém týdnu a jde zrušit', async () => {
+  const kancl = { id: 'zk', name: 'Kancl Bistro' };
+  const jpg = (s) => Buffer.from(`\xff\xd8\xff${s}`, 'latin1');
+  const save = (b, note, r) => kv.set(`cteni:2:${createHash('sha256').update(b).update(note).digest('hex').slice(0, 32)}`, r);
+  await save(jpg('menu'), 'Týden od 2027-01-04 do 2027-01-08', reading({ kind: 'menu', week: { soups: [], meals: [it('Guláš')] } }));
+  await save(jpg('volno'), 'Týden od 2027-01-11 do 2027-01-15', reading({ kind: 'zavreno', closure: { type: 'dovolena', from: '2027-01-11', to: '2027-01-22', reopen: null } }));
+  await save(jpg('pes'), 'Týden od 2027-01-04 do 2027-01-08', reading({ kind: 'jine' }));
+  assert.equal(await saveUpload(kv, kancl, jpg('pes'), '2027-01-04'), null);
+  await saveUpload(kv, kancl, jpg('menu'), '2027-01-04');
+  await saveUpload(kv, kancl, jpg('volno'), '2027-01-11');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-05')).menu.weekly[0].name, 'Guláš', 'fotka na příští týden nesmaže tento');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-20')).closure.to, '2027-01-22');
+  assert.deepEqual(await fromUpload(kv, 'zk', '2027-01-25'), { menu: null, closure: null });
+  await dropUpload(kv, 'zk');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-20')).closure, null);
+
+  await save(jpg('odkdy'), 'Týden od 2027-01-04 do 2027-01-08', reading({ kind: 'zavreno', closure: { type: 'zavreno', from: '2027-01-04', to: null, reopen: null } }));
+  await save(jpg('menu2'), 'Týden od 2027-01-11 do 2027-01-15', reading({ kind: 'menu', week: { soups: [], meals: [it('Řízek')] } }));
+  await saveUpload(kv, kancl, jpg('odkdy'), '2027-01-04');
+  await saveUpload(kv, kancl, jpg('odkdy'), '2027-01-04');
+  assert.equal((await kv.get('rucne:zk')).length, 2, 'stejná fotka se nezdvojí');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-20')).closure.from, '2027-01-04');
+  await saveUpload(kv, kancl, jpg('menu2'), '2027-01-11');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-20')).closure, null, 'zavření bez konce platí jen do novějšího menu');
+
+  await save(jpg('bezdata'), 'Týden od 2027-01-18 do 2027-01-22', reading({ kind: 'zavreno', closure: { type: 'zavreno', reason: null, from: null, to: null, reopen: null } }));
+  await saveUpload(kv, kancl, jpg('bezdata'), '2027-01-18');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-20')).closure.to, '2027-01-22', 'zavření bez data platí pro vybraný týden');
+  await save(jpg('patek'), 'Týden od 2027-01-25 do 2027-01-29', reading({ kind: 'zavreno', days: [{ date: '2027-01-29', closed: true, soups: [], meals: [] }] }));
+  await saveUpload(kv, kancl, jpg('patek'), '2027-01-25');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-29')).closure.from, '2027-01-29');
+  assert.equal((await fromUpload(kv, 'zk', '2027-01-28')).closure, null);
+
+  await kv.set('menus', { date: czDate(todayId()), restaurants: [{ id: '8518', menu: { meals: [it('Omyl')] }, closure: null }, { id: 'jiny', menu: { meals: [it('Guláš')] } }] });
+  await forgetToday(kv, '8518');
+  const after = (await kv.get('menus')).restaurants;
+  assert.equal(after[0].menu, null, 'zrušená fotka se nedrží jako dnešní menu');
+  assert.ok(after[1].menu);
 });
 
 test('výmysly proti textu PDF', () => {
