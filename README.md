@@ -9,6 +9,7 @@ Dnešní polední nabídka restaurací kolem JIC na jicobedy.cz, s poradcem „C
 3. **Poradce** (`lib/advisor.js`): AI vidí jen veřejné menu a vrací čísla jídel. Názvy a ceny dosazuje kód, větu kontroluje `checkAnswer`.
 4. **Blokace** (`lib/visitor.js`): podle cookie, vždy jen jeden prohlížeč, nikdy IP adresa.
 5. **Redakce** (`/redakce`): dotazy, vzkazy, odblokování, statistiky, stav sběru. Heslo `ADMIN_PASSWORD`, při vývoji `jic`.
+6. **Hlídač** (`lib/alert.js`): v pondělí při druhém sběru (9–10 h, v létě 10–11 h) pošle přes Resend e-mail, když některý podnik nemá menu nebo sběr spadl.
 
 ## Vývoj
 

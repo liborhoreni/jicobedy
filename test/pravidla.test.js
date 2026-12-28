@@ -17,6 +17,7 @@ const { tidy, pickDay, readDayFor, isInText, lettersOnly } = await import('../li
 const { parsePosts, fromFacebook } = await import('../lib/sources/facebook.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
+const { isAlertTime, buildAlert, sendAlert } = await import('../lib/alert.js');
 const { localStore: kv } = await import('../lib/kv-local.js');
 
 test('datumy přes přelom roku a svátky', () => {
@@ -232,4 +233,44 @@ test('blokace: napoprvé varování, napodruhé týden, jen pro ten jeden prohl�
   await setNote(kv, b, 'Ahoj');
   assert.equal((await visitorState(kv, b)).note, 'Ahoj');
   assert.equal((await visitorState(kv, a)).note, null);
+});
+
+test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async () => {
+  assert.ok(isAlertTime('2027-01-04', 9));
+  assert.ok(!isAlertTime('2027-01-04', 7), 'ranní sběr se nehlídá');
+  assert.ok(!isAlertTime('2027-01-05', 10), 'úterý');
+  assert.ok(!isAlertTime('2027-03-29', 10), 'Velikonoční pondělí');
+
+  const full = { name: 'A', menu: { soups: [], meals: [{ name: 'Guláš' }], weekly: [] }, sourceUrl: 'https://a.cz' };
+  assert.equal(buildAlert([full], '2027-01-04'), null);
+  const alert = buildAlert([
+    full,
+    { name: 'B', menu: null, closure: { title: 'Mají dovolenou', text: 'Znovu vaří 11. 1.' }, sourceUrl: 'https://b.cz' },
+    { name: 'C', menu: null, error: 'c.cz <b> 500', sourceUrl: 'https://c.cz' },
+    { name: 'D', menu: null, standingCount: 3, sourceUrl: 'https://d.cz' },
+    { name: 'E', menu: null, sourceUrl: 'https://e.cz' },
+  ], '2027-01-04');
+  assert.equal(alert.subject, 'JIC obědy: bez menu B, C, D, E');
+  assert.match(alert.lines.at(-1), /načte sám/);
+  const onlyStanding = buildAlert([full, { name: 'D', menu: null, standingCount: 3, sourceUrl: 'https://d.cz' }], '2027-01-04');
+  assert.match(onlyStanding.lines.at(-1), /znovu zkoušet nebude/);
+
+  const realFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (url, o) => { sent = { url, ...o }; return new Response('{}', { status: 200 }); };
+  try {
+    await assert.rejects(sendAlert(alert, 'x'), /není nastavený/);
+    Object.assign(process.env, { RESEND_API_KEY: 'zkouska', ALERT_EMAIL: 'a@b.cz' });
+    await sendAlert(alert, 'hlidac-2027-01-04');
+    const body = JSON.parse(sent.body);
+    assert.deepEqual(body.to, ['a@b.cz']);
+    assert.match(body.text, /B: Mají dovolenou\. Znovu vaří 11\. 1\./);
+    assert.match(body.html, /c\.cz &lt;b&gt; 500/);
+    globalThis.fetch = async () => new Response('{}', { status: 403 });
+    await assert.rejects(sendAlert(alert, 'x'), /403/);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.ALERT_EMAIL;
+  }
 });

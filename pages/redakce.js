@@ -52,6 +52,24 @@ function Host({ id, state, reload }) {
   );
 }
 
+function MailTest() {
+  const [msg, setMsg] = useState('');
+  const send = async () => {
+    setMsg('Posílám…');
+    try {
+      await post('/api/admin/akce', { action: 'zkusebni-email' });
+      setMsg('Odesláno, podívej se do pošty.');
+    } catch (e) { setMsg(e.message); }
+  };
+  return (
+    <div className={s.host}>
+      <span>Když v pondělí dopoledne někde chybí menu, přijde e-mail.</span>
+      <button onClick={send}>Poslat zkušební e-mail</button>
+      {msg && <span role="status">{msg}</span>}
+    </div>
+  );
+}
+
 export default function Redakce() {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState('loading');
@@ -91,6 +109,7 @@ export default function Redakce() {
             <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}</li>
           ))}
         </ul>
+        <MailTest />
       </section>
 
       <section>
