@@ -6,7 +6,7 @@ import path from 'node:path';
 
 process.env.KV_LOCAL_FILE = path.join(os.tmpdir(), `jicobedy-test-${process.pid}.json`);
 const { detectClosure, closureCovers, describeClosure, holidayClosure, looksClosed } = await import('../lib/closure.js');
-const { todayId, czDate, nearestDay, holidayName, nextWorkday, mondayOf, isDayId } = await import('../lib/date.js');
+const { todayId, czDate, nearestDay, holidayName, nextWorkday, mondayOf, isDayId, secondsToMidnight } = await import('../lib/date.js');
 const { splitAllergens, priceNumber, formatPrice } = await import('../lib/text.js');
 const { parseDaily, lunchDayFor } = await import('../lib/sources/cookpoint.js');
 const { parseBistro22 } = await import('../lib/sources/bistro22.js');
@@ -21,8 +21,10 @@ const { parsePage, fromQwertyWeb } = await import('../lib/sources/qwerty.js');
 const { firstOf, orElse, keepAllergens, forgetToday } = await import('../lib/collect.js');
 const { checkAnswer, isSafeMessage, todayDishes } = await import('../lib/advisor.js');
 const { visitorState, addStrike, setNote, unblock } = await import('../lib/visitor.js');
-const { isAlertTime, buildAlert, sendAlert } = await import('../lib/alert.js');
+const { isAlertTime, buildAlert, sendAlert, reportProblems, reportOnce, crashAlert } = await import('../lib/alert.js');
 const { localStore: kv } = await import('../lib/kv-local.js');
+const { refreshPlan, updateMissing } = await import('../lib/limit.js');
+const { default: menusApi } = await import('../pages/api/menus.js');
 
 test('datumy přes přelom roku a svátky', () => {
   assert.equal(nearestDay(4, 1, '2026-12-28'), '2027-01-04');
@@ -409,10 +411,11 @@ test('blokace: napoprvé varování, napodruhé týden, jen pro ten jeden prohl�
   assert.equal((await visitorState(kv, a)).note, null);
 });
 
-test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async () => {
+test('hlídač: v pracovní den dopoledne e-mail o každém podniku bez menu', async () => {
   assert.ok(isAlertTime('2027-01-04', 9));
   assert.ok(!isAlertTime('2027-01-04', 7), 'ranní sběr se nehlídá');
-  assert.ok(!isAlertTime('2027-01-05', 10), 'úterý');
+  assert.ok(isAlertTime('2027-01-05', 10), 'úterý');
+  assert.ok(!isAlertTime('2027-01-09', 10), 'sobota');
   assert.ok(!isAlertTime('2027-03-29', 10), 'Velikonoční pondělí');
 
   const full = { name: 'A', menu: { soups: [], meals: [{ name: 'Guláš' }], weekly: [] }, sourceUrl: 'https://a.cz' };
@@ -440,8 +443,31 @@ test('hlídač: v pondělí dopoledne e-mail o každém podniku bez menu', async
     assert.equal(body.to, 'a@b.cz');
     assert.doesNotMatch(body.text, /B:/);
     assert.match(body.html, /c\.cz &lt;b&gt; 500/);
+
+    let count = 0;
+    globalThis.fetch = async (url, o) => { count++; sent = o; return new Response('{}', { status: 200 }); };
+    const bad = { id: 'c', name: 'C', menu: null, sourceUrl: 'https://c.cz' };
+    const ok = { ...full, id: 'a' };
+    await reportProblems(kv, [ok, bad], '2027-01-05');
+    assert.equal(count, 1);
+    await reportProblems(kv, [ok, { ...bad }], '2027-01-06');
+    assert.equal(count, 1, 'stejný problém se druhý den neopakuje');
+    await reportProblems(kv, [{ ...ok, unreadable: true }, bad], '2027-01-07');
+    assert.equal(count, 2, 'nový problém se hlásí');
+    assert.match(sent.body.get('text'), /nepodařilo přečíst/);
+    await reportProblems(kv, [ok, bad], '2027-01-11');
+    assert.equal(count, 3, 'v pondělí se připomene');
+    await reportProblems(kv, [ok, { ...bad, closure: { title: 'Dnes zavřeno' }, error: 'výpadek' }], '2027-01-12');
+    assert.equal(count, 3, 'zavřený podnik se nehlásí');
+    await reportProblems(kv, [ok, bad], '2027-01-13');
+    assert.equal(count, 4, 'vyřešený problém, který se vrátí, je nový');
+    await reportOnce(kv, 'zkouska', crashAlert('x'));
+    await reportOnce(kv, 'zkouska', crashAlert('x'));
+    assert.equal(count, 5);
+
     globalThis.fetch = async () => new Response('{}', { status: 403 });
     await assert.rejects(sendAlert(alert), /403/);
+    await reportOnce(kv, 'zkouska2', crashAlert('x')); // nesmí spadnout
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.MAILGUN_API_KEY;
@@ -504,4 +530,56 @@ test('QWERTY z vlastního webu a přednost zdroje s alergeny', async () => {
   const later = { meals: [{ name: 'Guláš', allergens: '' }, { name: 'Řízek', allergens: '' }] };
   keepAllergens(later, withA.menu);
   assert.deepEqual(later.meals.map(i => i.allergens), ['1, 3', '']);
+});
+
+test('doplňování menu má denní limit a po dni bez menu se zkouší jen jednou', () => {
+  const day = '2027-01-05';
+  const full = { id: 'a', menu: { meals: [{ name: 'Guláš' }] } };
+  const closed = { id: 'c', menu: null, closure: { title: 'Dnes zavřeno' } };
+  const empty = { id: 'b', menu: null };
+  const today = (...restaurants) => ({ date: czDate(day), restaurants });
+
+  assert.ok(refreshPlan(today(full, closed), {}, day, 10).skip, 'zavřený podnik se nehledá');
+  assert.equal(refreshPlan(today(full, empty), { b: day }, day, 9).max, 4);
+  assert.ok(refreshPlan(today(full, empty), { b: day }, day, 8).skip);
+  assert.ok(refreshPlan(today(full, empty), { b: day }, day, 14).skip);
+  assert.ok(refreshPlan(today(full, empty), { b: '2027-01-04' }, day, 10).skip);
+  assert.equal(refreshPlan(today(full, empty), { b: '2027-01-04' }, day, 11).max, 1);
+  assert.equal(refreshPlan({ date: '4. 1. 2027', restaurants: [full] }, {}, day, 8).max, 4, 'chybí celý dnešek');
+  assert.equal(refreshPlan(null, null, day, 8).max, 4);
+  assert.ok(refreshPlan(null, null, day, 0).skip, 'v noci se nehledá');
+  assert.notEqual(refreshPlan(null, {}, day, 0).counter, refreshPlan(today(full, empty), { b: '2027-01-04' }, day, 11).counter, 'noční pokus nesebere polední');
+
+  assert.deepEqual(updateMissing({ b: '2027-01-04', a: '2027-01-04' }, [full, empty, closed], day), { b: '2027-01-04' });
+  assert.deepEqual(updateMissing(null, [empty], day), { b: day });
+});
+
+test('menu z jiného dne se nikdy nepošle a uložené se o půlnoci smaže', async () => {
+  const ask = async () => {
+    const out = {};
+    await menusApi({}, { setHeader: (k, v) => { out[k] = v; }, json: (d) => { out.body = d; }, status() { return this; } });
+    return out;
+  };
+  const rest = [{ id: '8518', name: 'Kancl', menu: { meals: [{ name: 'Guláš' }] } }];
+  await kv.set('menus', { date: '4. 1. 2020', restaurants: rest });
+  const old = await ask();
+  assert.deepEqual(old.body.restaurants, []);
+  assert.equal(old['Cache-Control'], 'no-store');
+  await kv.set('menus', { date: czDate(todayId()), restaurants: rest });
+  assert.equal((await ask()).body.restaurants.length, 1);
+
+  assert.equal(secondsToMidnight(new Date(2027, 0, 5, 23, 59, 30)), 30);
+  assert.equal(secondsToMidnight(new Date(2027, 0, 5, 0, 0, 0)), 86400);
+});
+
+test('nečitelný dokument se hlásí při každém sběru, fotka z redakce ne', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readMenu } = await import('../lib/reader.js');
+  const hash = createHash('sha256').update('rozbité').update('').digest('hex').slice(0, 32);
+  await kv.set(`cteni:2:${hash}`, { failed: true });
+  const opts = { restaurant: 'Nečitelný', today: '2027-01-05' };
+  assert.equal(await readMenu(kv, 'rozbité', { ...opts, watch: false }), null);
+  assert.equal(await kv.hlen('necitelne:Nečitelný'), 0);
+  assert.equal(await readMenu(kv, 'rozbité', opts), null);
+  assert.equal(await kv.hlen('necitelne:Nečitelný'), 1);
 });

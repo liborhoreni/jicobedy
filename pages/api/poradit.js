@@ -4,13 +4,28 @@ import { ensureVisitor, visitorState, addStrike } from '../../lib/visitor.js';
 import { logAdvice } from '../../lib/advice-log.js';
 import { countWeekly } from '../../lib/stats.js';
 import { fromOurPage, ipPrint, underLimit } from '../../lib/http.js';
+import { reportOnce, advisorAlert } from '../../lib/alert.js';
 import { todayId, czDate } from '../../lib/date.js';
 
-export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '8kb' } } };
+// Rada smí trvat 45 s a e-mail o poruše dalších 20 s.
+export const config = { maxDuration: 90, api: { bodyParser: { sizeLimit: '8kb' } } };
 
 const PER_HOUR = 20;             // na jeden prohlížeč
 const PER_DAY_FROM_NETWORK = 400; // na jednu síť; celý JIC má jednu adresu, proto tolik
 const DAILY_BUDGET_USD = 1;      // strop pro všechny dohromady
+
+// Jedno zaváhání se stane, hlásí se až třetí za den.
+async function noteFailure(why) {
+  try {
+    const kv = getRedis();
+    const key = `rady:chyby:${todayId()}`;
+    const count = await kv.incr(key);
+    await kv.expire(key, 2 * 86400);
+    if (count >= 3) await reportOnce(kv, 'poradce', advisorAlert(why));
+  } catch (e) {
+    console.error('Chyba poradce se nezapsala:', e.message);
+  }
+}
 
 const strings = (a) => (Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 20) : []);
 const numbers = (a) => (Array.isArray(a) ? a.filter(Number.isInteger).slice(0, 14) : []);
@@ -53,6 +68,7 @@ export default async function handler(req, res) {
     await kv.expire(budgetKey, 3 * 86400);
 
     if (!answer) {
+      if (stop !== 'refusal') await noteFailure(`odpověď nedorazila celá (${stop})`);
       await logAdvice(kv, { host: id, question, category: stop === 'refusal' ? 'odmitnuto' : 'chyba', message: '' });
       return stop === 'refusal'
         ? res.json({ message: pickJoke(), picks: [] })
@@ -74,6 +90,7 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('Poradce selhal:', err);
+    await noteFailure(err.message);
     res.status(503).json({ error: 'Poradce si zrovna dává pauzu na oběd. Zkus to za chvíli.' });
   }
 }

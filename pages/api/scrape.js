@@ -1,7 +1,7 @@
 import { getRedis } from '../../lib/kv.js';
 import { runScrape } from '../../lib/collect.js';
 import { pruneLog } from '../../lib/advice-log.js';
-import { isAlertTime, buildAlert, crashAlert, sendAlert } from '../../lib/alert.js';
+import { isAlertTime, reportProblems, crashAlert, sendAlert } from '../../lib/alert.js';
 import { isCron } from '../../lib/http.js';
 import { todayId, isWeekend } from '../../lib/date.js';
 
@@ -47,9 +47,10 @@ export default async function handler(req, res) {
 
   let alertFailed = false;
   if (isAlertTime(day)) {
-    const alert = result ? buildAlert(result.data.restaurants, day) : crashAlert(error);
     try {
-      if (alert && await claimAlert(day)) await sendAlert(alert);
+      if (await claimAlert(day)) {
+        await (result ? reportProblems(getRedis(), result.data.restaurants, day, result.notes) : sendAlert(crashAlert(error)));
+      }
     } catch (e) {
       alertFailed = true;
       await getRedis()?.del(`hlidac:${day}`).catch(() => {}); // neodeslaný e-mail smí další běh zkusit znovu

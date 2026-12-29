@@ -1,5 +1,5 @@
 import Head from "next/head";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import confetti from "canvas-confetti";
 import styles from "@/styles/Home.module.css";
 import { hasMenuData, isSettled } from "@/lib/menu";
@@ -20,9 +20,8 @@ const TONES = {
   '3884': '#b6deff', // Jean Paul's: světle modrá
 };
 
-// Data z KV nesou datum scrapu ("3. 8. 2026"). Když ranní scrape spadne, zůstane v KV
-// menu z minulého dne — a protože všechny restaurace menu "mají", auto-refresh se dřív
-// nechytl a lidem se ukazovalo staré menu pod dnešním datem.
+// Data nesou datum sběru ("3. 8. 2026"). Menu z jiného dne se nesmí nikdy ukázat: ani v kartě
+// otevřené přes noc, ani z mezipaměti Vercelu těsně po půlnoci.
 function isDataStale(dateStr) {
   if (!dateStr) return true;
   const data = String(dateStr).match(/\d+/g);
@@ -30,6 +29,9 @@ function isDataStale(dateStr) {
   if (!data || data.length < 3 || !today || today.length < 3) return true;
   return data.slice(0, 3).some((n, i) => Number(n) !== Number(today[i]));
 }
+
+// Den v Praze, stejně jako u isDataStale: telefon může mít nastavené jiné časové pásmo.
+const pragueDay = () => new Date().toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' });
 
 function stripNumber(name) {
   return name.replace(/^\d+\.\s*/, '');
@@ -227,7 +229,12 @@ const RANDOM_MESSAGES = [
 ];
 
 export default function Home() {
-  const [data, setData] = useState(null);
+  const [loaded, setData] = useState(null);
+  const [day, setDay] = useState(null); // dnešek; změna o půlnoci zahodí včerejší menu
+  const data = useMemo(() => (
+    loaded?.restaurants?.length && isDataStale(loaded.date) ? { ...loaded, date: null, restaurants: [] } : loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [loaded, day]);
   const [loadError, setLoadError] = useState(false);
   const [randomPick, setRandomPick] = useState(null);
   const [favorites, setFavorites] = useState([]);
@@ -283,6 +290,26 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  // Karta otevřená přes noc: s novým dnem zmizí včerejší menu i náhodné jídlo a dnešní se načte znovu.
+  useEffect(() => {
+    let shown = pragueDay();
+    const check = () => {
+      if (pragueDay() === shown) return;
+      shown = pragueDay();
+      staleRetried.current = false;
+      setRandomPick(null);
+      setDay(shown);
+    };
+    const timer = setInterval(check, 20 * 1000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, []);
+
   // Když se uživatel vrátí na stránku (návrat do otevřené záložky), sbal panel alergenů.
   // Označené alergeny zůstávají (drží se v localStorage), jen se schová seznam.
   useEffect(() => {
@@ -293,9 +320,8 @@ export default function Home() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
-  // Auto-refresh every 10 min if some restaurants are missing menus — nebo když jsou
-  // data z minulého dne (spadlý ranní scrape). /api/refresh má serverový zámek —
-  // scrape proběhne max. 1× za 10 min bez ohledu na počet otevřených prohlížečů.
+  // Když některé menu nebo celý dnešek chybí, stránka se každých 10 minut zeptá na nová data.
+  // Samotné hledání na webech restaurací server pustí jen párkrát za den (lib/limit.js).
   useEffect(() => {
     if (!data || !data.restaurants || isWeekend) return;
     const stale = isDataStale(data.date);
@@ -309,7 +335,7 @@ export default function Home() {
       } catch (e) { console.error(e); }
     };
 
-    // Včerejší data doháníme hned, ne až za 10 minut. Ref hlídá, ať se to
+    // Chybějící dnešek doháníme hned, ne až za 10 minut. Ref hlídá, ať se to
     // nezacyklí, když scrape neuspěje a datum zůstane staré.
     if (stale && !staleRetried.current) {
       staleRetried.current = true;
@@ -646,8 +672,10 @@ export default function Home() {
 
             {loadError ? (
               <div className={styles.loading}>Menu se nepodařilo načíst. Zkus obnovit stránku.</div>
-            ) : !data || !data.restaurants || data.restaurants.length === 0 ? (
+            ) : !data ? (
               <div className={styles.loading}>Načítám menu...</div>
+            ) : !data.restaurants?.length ? (
+              <div className={styles.loading}>Dnešní menu ještě nemáme. Jakmile se načte, objeví se tady.</div>
             ) : (
               <>
                 <div className={styles.cards}>

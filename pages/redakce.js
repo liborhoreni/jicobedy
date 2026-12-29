@@ -65,7 +65,7 @@ function MailTest() {
   };
   return (
     <div className={s.host}>
-      <span>Když v pondělí dopoledne někde chybí menu a nemají zavřeno, přijde e-mail.</span>
+      <span>Když v pracovní den dopoledne někde chybí menu a nemají zavřeno, nebo něco nejde načíst, přijde e-mail. Stejný problém se připomene až v pondělí.</span>
       <button onClick={send}>Poslat zkušební e-mail</button>
       {msg && <span role="status">{msg}</span>}
     </div>
@@ -177,10 +177,10 @@ export default function Redakce() {
 
       <section>
         <h2>Sběr menu</h2>
-        <p>{collection.at ? `Naposledy ${when(collection.at)}` : 'Zatím neproběhl'}</p>
+        <p>{collection.at ? `Naposledy ${when(collection.at)}` : 'Dnes zatím neproběhl'}</p>
         <ul className={s.plain}>
           {collection.restaurants.map(r => (
-            <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}{r.warning && <span className={s.bad}> (bez alergenů: {r.warning})</span>}</li>
+            <li key={r.name}><b>{r.name}</b> {r.error ? <span className={s.bad}>chyba: {r.error}</span> : r.closure || (r.ok ? 'v pořádku' : <span className={s.bad}>bez menu</span>)}{r.warning && <span className={s.bad}> (bez alergenů: {r.warning})</span>}{r.unreadable && <span className={s.bad}> (něco nešlo přečíst)</span>}</li>
           ))}
         </ul>
         <MailTest />
